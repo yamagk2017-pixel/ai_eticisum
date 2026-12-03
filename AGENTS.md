@@ -7,3 +7,7 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+## ランキング告知の生成
+
+「今日のランキングを作って」などの生成依頼は、`.cursor/rules/daily-rankings.mdc` と `docs/DAILY_RANKINGS_GENERATION.md` に従い、イマキテのデイリーとナンダッテの最新アップデートの両方を対象にする。

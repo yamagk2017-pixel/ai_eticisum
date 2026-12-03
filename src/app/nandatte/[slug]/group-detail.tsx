@@ -1,6 +1,7 @@
 "use client";
 
-import { toPng } from "html-to-image";
+import { captureNandatteChart, sortNandatteCounts } from "@/lib/nandatte-chart-capture";
+import { NandatteChart } from "@/components/nandatte-chart";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Image from "next/image";
 import { useParams, useRouter } from "next/navigation";
@@ -231,14 +232,7 @@ export function GroupDetail({ slug }: Props) {
     };
   }, [router]);
 
-  const sortedCounts = useMemo(() => {
-    return [...metricCounts].sort((a, b) => {
-      if (b.count !== a.count) {
-        return b.count - a.count;
-      }
-      return a.label.localeCompare(b.label, "ja");
-    });
-  }, [metricCounts]);
+  const sortedCounts = useMemo(() => sortNandatteCounts(metricCounts), [metricCounts]);
 
   const maxCount = sortedCounts[0]?.count ?? 0;
 
@@ -623,25 +617,7 @@ export function GroupDetail({ slug }: Props) {
     setIsSavingChart(true);
 
     try {
-      if ("fonts" in document) {
-        await document.fonts.ready;
-      }
-
-      const backgroundColor =
-        typeof window === "undefined"
-          ? undefined
-          : window.getComputedStyle(document.body).backgroundColor;
-
-      const dataUrl = await toPng(chartCaptureRef.current, {
-        backgroundColor,
-        cacheBust: true,
-        pixelRatio: 2,
-        filter: (node) =>
-          !(
-            node instanceof HTMLElement &&
-            node.dataset.captureIgnore === "true"
-          ),
-      });
+      const dataUrl = await captureNandatteChart(chartCaptureRef.current);
 
       const filenameSlug = group?.slug?.trim() || safeSlug || "group";
       const datePart = new Date().toISOString().slice(0, 10);
@@ -787,49 +763,13 @@ export function GroupDetail({ slug }: Props) {
           <div className="min-w-0 space-y-10">
             <section>
               <div className="px-0 sm:px-5">
-                <div
+                <NandatteChart
                   ref={chartCaptureRef}
-                  className="space-y-6"
-                >
-                  <div>
-                    <h2 className="font-mincho-jp text-2xl font-medium leading-tight sm:text-3xl">
-                      {displayName}ってこんなグループ「ナンダッテ」
-                    </h2>
-                    <div className="mt-1 flex flex-wrap items-center justify-between gap-3">
-                      <span className="text-xs text-zinc-500">
-                        上位5件をハイライト / ログインで6位以下も表示
-                      </span>
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-2 gap-x-4 gap-y-2 sm:gap-x-6">
-                    {sortedCounts.length === 0 && (
-                      <p className="text-sm text-zinc-400 col-span-2">まだ投票がありません。</p>
-                    )}
-                    {visibleCounts.map((item, index) => {
-                      const width = maxCount
-                        ? Math.round((item.count / maxCount) * 100)
-                        : 0;
-                      const isTopFive = index < 5;
-                      return (
-                        <div key={`${item.label}-${index}`} className="px-1 py-2">
-                          <div className="flex items-center justify-between gap-4 text-sm">
-                            <span className="font-medium">
-                              {index + 1}. {item.label}
-                            </span>
-                            <span className="text-zinc-700">{item.count}</span>
-                          </div>
-                          <div className="mt-2 h-4 w-full bg-zinc-200">
-                            <div
-                              className={`h-4 ${
-                                isTopFive ? "bg-zinc-700" : "bg-zinc-600"
-                              }`}
-                              style={{ width: `${width}%` }}
-                            />
-                          </div>
-                        </div>
-                      );
-                    })}
-                    {((!isLoggedIn && hiddenCount > 0) ||
+                  displayName={displayName}
+                  counts={visibleCounts}
+                  maxCount={maxCount}
+                  footer={
+                    ((!isLoggedIn && hiddenCount > 0) ||
                       (authReady && canUseChartCapture)) && (
                       <div className="col-span-2 flex items-center justify-between gap-3 px-1 py-2">
                         <div className="text-sm text-zinc-600">
@@ -841,17 +781,17 @@ export function GroupDetail({ slug }: Props) {
                           <button
                             type="button"
                             onClick={handleChartSave}
-                          disabled={isSavingChart}
-                          data-capture-ignore="true"
-                          className="inline-flex h-fit w-fit items-center rounded-full bg-black px-4 py-2 text-xs font-bold text-white hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-60"
-                        >
+                            disabled={isSavingChart}
+                            data-capture-ignore="true"
+                            className="inline-flex h-fit w-fit items-center rounded-full bg-black px-4 py-2 text-xs font-bold text-white hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-60"
+                          >
                             {isSavingChart ? "保存中..." : "チャートをキャプチャ"}
                           </button>
                         )}
                       </div>
-                    )}
-                  </div>
-                </div>
+                    )
+                  }
+                />
                 {chartSaveStatus && (
                   <p className="mt-2 text-xs text-zinc-600">{chartSaveStatus}</p>
                 )}

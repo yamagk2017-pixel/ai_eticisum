@@ -18,6 +18,10 @@
     "sync:wp-taxonomies:apply": "node scripts/wp-sync-taxonomies-to-sanity.mjs --apply",
     "report:wp-poc-issues:merge": "node scripts/merge-wp-poc-issues.mjs",
     "capture:imakite": "node scripts/capture-imakite.mjs",
+    "prepare:imakite-posts": "node --env-file=.env.local --experimental-strip-types scripts/prepare-imakite-posts.mts",
+    "capture:nandatte": "node --experimental-strip-types scripts/capture-nandatte.mjs",
+    "prepare:nandatte-post": "node --experimental-strip-types scripts/prepare-nandatte-post.mts",
+    "prepare:daily-rankings": "node scripts/prepare-daily-rankings.mjs",
     "preview:share-link": "node scripts/generate-preview-share-link.mjs",
     "replace:wp-image-host:dry-run": "node scripts/replace-wp-image-host-in-sanity.mjs --from=https://www.musicite.net --to=http://musicite.sub.jp",
     "replace:wp-image-host:apply": "node scripts/replace-wp-image-host-in-sanity.mjs --from=https://www.musicite.net --to=http://musicite.sub.jp --apply",
@@ -53,9 +57,10 @@
     "@types/react-dom": "^19",
     "@types/sanitize-html": "2.16.2",
     "@types/three": "^0.185.0",
+    "esbuild": "^0.28.2",
     "eslint": "^9",
     "eslint-config-next": "16.4.2",
-    "playwright": "^1.58.2",
+    "playwright": "1.61.1",
     "tailwindcss": "^4",
     "typescript": "^5"
   }

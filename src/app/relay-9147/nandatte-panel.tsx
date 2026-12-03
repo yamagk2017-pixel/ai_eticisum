@@ -1,19 +1,16 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { buildNandatteUpdates, nandatteJapanDate, type NandatteUpdateItem } from "@/lib/nandatte-announcement";
 
 type CopyStatus = "idle" | "success" | "error";
 type Status = "idle" | "loading" | "error" | "success";
 
-type RankingItem = {
-  group_id: string;
-  name?: string | null;
-};
+type RankingItem = NandatteUpdateItem;
 
 function formatMMDD(date = new Date()) {
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${month}/${day}`;
+  const dateString = nandatteJapanDate(date);
+  return `${dateString.slice(5, 7)}/${dateString.slice(8, 10)}`;
 }
 
 function fillLines(items: RankingItem[], prefix: "最新アップデート" | "ランキング") {
@@ -29,17 +26,10 @@ function fillLines(items: RankingItem[], prefix: "最新アップデート" | "�
 
 function buildTexts(voteTop: RankingItem[], recentTop: RankingItem[]) {
   const dateLabel = formatMMDD();
-  const updatesLines = fillLines(recentTop, "最新アップデート");
   const rankingLines = fillLines(voteTop, "ランキング");
 
   return {
-    updates: `📕 オタクが作るリアルアイドルチャート「ナンダッテ」
-${dateLabel}付の最新アップデートは…
-
-${updatesLines}
-
-なんだって！詳細は以下のページから
-https://www.musicite.net/nandatte`,
+    updates: buildNandatteUpdates(recentTop).text,
     ranking: `🏆 オタクが作るリアルアイドルチャート「ナンダッテ」
 ${dateLabel}付の投票ランキングは…
 
