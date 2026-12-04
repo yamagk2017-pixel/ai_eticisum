@@ -43,7 +43,8 @@ export function SanityGallery({images, className = "mt-8"}: {images: GalleryImag
   return (
     <>
       <section className={className} aria-label="フォトギャラリー">
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <h2 className="font-mincho-jp text-xl font-medium leading-tight sm:text-2xl">Gallery</h2>
+        <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
           {images.map((image, index) => (
             <figure key={`gallery-${index}`} className="space-y-2">
               <button
