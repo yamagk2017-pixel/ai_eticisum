@@ -8,7 +8,7 @@ type GalleryImage = {
   caption: string | null;
 };
 
-export function SanityGallery({images}: {images: GalleryImage[]}) {
+export function SanityGallery({images, className = "mt-8"}: {images: GalleryImage[]; className?: string}) {
   const [activeImage, setActiveImage] = useState<GalleryImage | null>(null);
   const [activeIndex, setActiveIndex] = useState<number>(0);
   const [modalImageError, setModalImageError] = useState(false);
@@ -42,7 +42,7 @@ export function SanityGallery({images}: {images: GalleryImage[]}) {
 
   return (
     <>
-      <section className="mt-8">
+      <section className={className} aria-label="フォトギャラリー">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {images.map((image, index) => (
             <figure key={`gallery-${index}`} className="space-y-2">

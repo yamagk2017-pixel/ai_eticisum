@@ -236,6 +236,8 @@ export default async function SanityNewsArticlePage({
   const relatedGroupPanels = allGroupPanels.filter((group) =>
     sidebarGroupKeys.has(relatedGroupKey({groupNameJa: group.groupNameJa, imdGroupId: group.imdGroupId}))
   );
+  const hasGallery = article.galleryImages.length > 0;
+  const hasSidebar = hasGallery || relatedGroupPanels.length > 0;
 
   const groupById = new Map<string, {name: string; href: string | null}>();
   const groupByName = new Map<string, {name: string; href: string | null}>();
@@ -660,8 +662,8 @@ export default async function SanityNewsArticlePage({
           </div>
         </div>
 
-        <div className={`pt-6 ${relatedGroupPanels.length > 0 ? "lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-8" : ""}`}>
-          <div>
+        <div className={`pt-6 ${hasSidebar ? "lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-8" : ""}`}>
+          <div className="min-w-0">
             <SanityArticleBody
               value={currentBody}
               className={highlightLeadBlock ? "news-intro-cream" : undefined}
@@ -719,7 +721,7 @@ export default async function SanityNewsArticlePage({
                 )}
               </nav>
             ) : null}
-            {article.galleryImages.length > 0 ? <SanityGallery images={article.galleryImages} /> : null}
+            {hasGallery ? <SanityGallery images={article.galleryImages} className="mt-8 lg:hidden" /> : null}
             <ArticleCitations
               citationSourceArticle={article.citationSourceArticle}
               citedByArticles={article.citedByArticles}
@@ -730,7 +732,12 @@ export default async function SanityNewsArticlePage({
               </div>
             ) : null}
           </div>
-          {relatedGroupPanels.length > 0 ? <RelatedGroupsSidebar groups={relatedGroupPanels} /> : null}
+          {hasGallery ? (
+            <div className="min-w-0 space-y-8">
+              <SanityGallery images={article.galleryImages} className="hidden lg:block" />
+              {relatedGroupPanels.length > 0 ? <RelatedGroupsSidebar groups={relatedGroupPanels} /> : null}
+            </div>
+          ) : relatedGroupPanels.length > 0 ? <RelatedGroupsSidebar groups={relatedGroupPanels} /> : null}
         </div>
       </article>
     </main>
