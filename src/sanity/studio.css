@@ -1,3 +1,8 @@
+/* Fill the document pane while retaining Sanity's form padding and presence gutters. */
+[data-testid="document-panel-scroller"] > div:has([data-testid="form-view"]) {
+  max-width: none;
+}
+
 /* Sanity Studio Portable Text editor heading size tuning */
 /* Use the available editor width in fullscreen; retain Sanity's block padding. */
 [data-testid="pt-editor"][data-fullscreen="true"] .pt-editable > .pt-block {
