@@ -4,8 +4,8 @@
 }
 
 /* Sanity Studio Portable Text editor heading size tuning */
-/* Use the available editor width in fullscreen; retain Sanity's block padding. */
-[data-testid="pt-editor"][data-fullscreen="true"] .pt-editable > .pt-block {
+/* Use the available editor width in normal and fullscreen modes; retain block padding. */
+[data-testid="pt-editor"] .pt-editable > .pt-block {
   max-width: none;
 }
 
