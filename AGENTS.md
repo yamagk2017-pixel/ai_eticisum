@@ -11,3 +11,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 ## ランキング告知の生成
 
 「今日のランキングを作って」などの生成依頼は、`.cursor/rules/daily-rankings.mdc` と `docs/DAILY_RANKINGS_GENERATION.md` に従い、イマキテのデイリーとナンダッテの最新アップデートの両方を対象にする。
+
+## ニュース記事の編集
+
+ニュース記事の作成・取り込み・編集には、`.cursor/rules/news-editorial.mdc` を共通で適用する。原稿内のオフィシャル情報のリンク集は、右カラムと重複するため記事本文に掲載しない。
