@@ -41,10 +41,20 @@ test("does not claim readiness when tags, next event, track or a current ranking
   assert.equal(build({ profile: null, imdbEvents: [] }).issues.length, 2);
   assert.equal(build({ profile: { ...profile, group_id: "another-group" } }).status, "needs_review");
   assert.equal(build({ now: new Date("2026-12-03T00:00:00Z") }).status, "needs_review");
-  assert.equal(build({ imdbEvents: [event("2026-12-02")] }).status, "needs_review");
-  assert.equal(build({ imdbEvents: [{ ...event("2026-12-02"), endsAt: "2026-12-02T23:00:00+09:00" }] }).status, "ready");
   const missingTrack = rows(); missingTrack[0].latest_track_name = null;
   assert.equal(build({ rows: missingTrack }).status, "needs_review");
+});
+
+test("generates same-day announcements without requiring an end time", () => {
+  for (const source of ["imdb", "research"]) {
+    const sameDay = event("2026-12-02", source);
+    const result = build({ imdbEvents: source === "imdb" ? [sameDay] : [], researchedEvents: source === "research" ? [sameDay] : [] });
+    assert.equal(result.status, "ready");
+    assert.deepEqual(result.issues, []);
+    assert.equal(result.event.endsAt, null);
+    assert.match(result.post1, /12月2日\(水\)『マジックアワーイズライブ vo\.4 -年末SP-』出演！/);
+  }
+  assert.equal(build({ imdbEvents: [{ ...event("2026-12-02"), endsAt: "2026-12-02T23:00:00+09:00" }] }).status, "ready");
 });
 
 test("fails on incomplete, duplicated, mixed-day or nonfinite rankings", () => {

@@ -96,7 +96,6 @@ export function buildDailyAnnouncement(input: {
   if (publicationDate !== today) issues.push(`告知日は${publicationDate}です。今日（${today}）のランキングではありません。`);
   if (!hashtags.length) issues.push("グループ用ハッシュタグが未確認です。公式情報を調べて保存してください。");
   if (!event) issues.push("次回イベントが未確認です。公式情報を調べて保存してください。");
-  if (event?.date === today && !event.endsAt) issues.push("当日のイベントですが終了時刻が不明です。出演が終了していないか確認してください。");
   if (!top.latest_track_name?.trim()) issues.push("最新曲名が未登録です。");
   const displayDate = `${publicationDate.slice(5, 7)}/${publicationDate.slice(8, 10)}`;
   const extra = [event ? formatEventLine(event) : null, hashtags.length ? hashtags.join(" ") : null].filter(Boolean).join("\n");
