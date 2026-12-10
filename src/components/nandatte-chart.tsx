@@ -6,10 +6,28 @@ type Props = {
   maxCount: number;
   footer?: ReactNode;
   ref?: Ref<HTMLDivElement>;
+  variant?: "detail" | "announcement";
 };
 
 /** Shared markup: callers supply the visible rows and retain their own auth policy. */
-export function NandatteChart({ displayName, counts, maxCount, footer, ref }: Props) {
+export function NandatteChart({ displayName, counts, maxCount, footer, ref, variant = "detail" }: Props) {
+  if (variant === "announcement") {
+    return (
+      <div ref={ref} className="announcement-chart" aria-label={`${displayName}の投票結果`}>
+        {counts.map((item, index) => (
+          <div key={`${item.label}-${index}`} className="announcement-metric" data-nandatte-metric="true">
+            <span className="announcement-rank">{String(index + 1).padStart(2, "0")}</span>
+            <div className="announcement-metric-body">
+              <div className="announcement-metric-label">
+                <span>{item.label}</span><span className="announcement-count">{item.count}<small>票</small></span>
+              </div>
+              <div className="announcement-bar"><div style={{ width: `${maxCount ? (item.count / maxCount) * 100 : 0}%` }} /></div>
+            </div>
+          </div>
+        ))}
+      </div>
+    );
+  }
   return (
     <div ref={ref} className="space-y-6">
       <div>

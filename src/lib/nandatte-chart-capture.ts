@@ -3,8 +3,10 @@ import { toPng } from "html-to-image";
 /** The detail-page button and the local announcement generator use this encoder. */
 export async function captureNandatteChart(element: HTMLElement) {
   await document.fonts.ready;
+  const elementBackground = window.getComputedStyle(element).backgroundColor;
   return toPng(element, {
-    backgroundColor: window.getComputedStyle(document.body).backgroundColor,
+    backgroundColor: elementBackground === "rgba(0, 0, 0, 0)" || elementBackground === "transparent"
+      ? window.getComputedStyle(document.body).backgroundColor : elementBackground,
     cacheBust: true,
     pixelRatio: 2,
     filter: (node) => !(node instanceof HTMLElement && node.dataset.captureIgnore === "true"),

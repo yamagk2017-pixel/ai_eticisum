@@ -22,7 +22,8 @@ async function run() {
   try { await fs.copyFile(capture.file, temporary); await fs.rename(temporary, imageFile); }
   finally { await fs.unlink(temporary).catch(() => {}); }
   const manifest = { version: 2, status: "ready", ...snapshot.announcement, sourceUrl: snapshot.sourceUrl,
-    detailUrl: capture.detailUrl, chartData: capture.chartData, captureMethod: capture.captureMethod,
+    detailUrl: capture.detailUrl, chartData: capture.chartData, captureMethod: capture.captureMethod, artistImageUrl: capture.artistImageUrl,
+    design: capture.design, event: capture.event,
     imageFile, textFile, imageSha256: createHash("sha256").update(image).digest("hex"), packageDir: directory };
   const manifestPath = path.join(directory, "manifest.json");
   await fs.writeFile(manifestPath, JSON.stringify(manifest, null, 2) + "\n", "utf8");
