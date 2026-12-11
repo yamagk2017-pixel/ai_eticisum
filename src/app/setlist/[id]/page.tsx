@@ -106,7 +106,7 @@ export default async function SetlistDetailPage({ params }: PageProps) {
           <div className="col-start-1 row-start-1 min-w-0 space-y-2">
             <p className="text-xs font-semibold uppercase tracking-[0.3em] text-[var(--ui-link)]">SETLIST</p>
             {group?.name_ja ? (
-              <p className="font-mincho-jp text-lg leading-snug text-[var(--ui-text-muted)] sm:text-xl">
+              <p className="text-lg font-semibold leading-snug text-[var(--ui-text-muted)] sm:text-xl">
                 {groupHref ? (
                   <Link href={groupHref} className="hover:underline">
                     {group.name_ja}
@@ -116,7 +116,7 @@ export default async function SetlistDetailPage({ params }: PageProps) {
                 )}
               </p>
             ) : null}
-            <h1 className="font-mincho-jp text-3xl font-normal leading-tight tracking-tight sm:text-5xl lg:text-6xl">
+            <h1 className="font-mincho-jp text-2xl font-semibold leading-tight sm:text-3xl">
               {item.event_name ?? "セットリスト"}
             </h1>
           </div>
@@ -184,6 +184,10 @@ export default async function SetlistDetailPage({ params }: PageProps) {
               </a>
             </section>
           ) : null}
+
+          <p className="text-xs leading-relaxed text-[var(--ui-text-subtle)]">
+            このセットリストは、公式やメンバーなどのSNS投稿をもとに作成しています。曲名の表記や曲順が実際と異なる場合や、抜け漏れがある場合があります。正確な内容は出典の投稿をご確認ください。
+          </p>
         </article>
 
         {groupPanels.length > 0 ? (
