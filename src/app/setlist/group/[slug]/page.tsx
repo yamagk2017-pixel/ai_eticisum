@@ -21,13 +21,13 @@ export default async function SetlistGroupPage({ params }: PageProps) {
   if (!group) notFound();
   const items = await listSetlists({ groupId: group.id, limit: 100 });
   return (
-    <SetlistMain>
+    <SetlistMain wide>
       <Link href="/setlist" className="text-xs text-[var(--ui-text-subtle)] hover:text-[var(--ui-text)]">
         ← セットリー
       </Link>
       <header className="flex flex-col gap-1">
         <p className="text-xs font-semibold uppercase tracking-[0.3em] text-[var(--ui-link)]">SETLIST</p>
-        <h1 className="text-2xl font-bold">{group.name_ja}のセットリスト</h1>
+        <h1 className="font-mincho-jp text-3xl font-semibold tracking-tight sm:text-4xl">{group.name_ja}のセットリスト</h1>
       </header>
       <SetlistCardList items={items} showGroup={false} />
     </SetlistMain>

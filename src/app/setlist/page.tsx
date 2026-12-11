@@ -11,10 +11,10 @@ export default async function SetlistHomePage() {
     return [];
   });
   return (
-    <SetlistMain>
+    <SetlistMain wide>
       <header className="flex flex-col gap-2">
         <p className="text-xs font-semibold uppercase tracking-[0.3em] text-[var(--ui-link)]">SETLIST</p>
-        <h1 className="text-3xl font-bold">セットリー</h1>
+        <h1 className="font-mincho-jp text-3xl font-semibold tracking-tight sm:text-4xl">セットリー</h1>
         <p className="text-sm text-[var(--ui-text-muted)]">アイドルのライブで披露された曲を、公式の投稿からまとめています。</p>
       </header>
       <SetlistCardList items={items} />
