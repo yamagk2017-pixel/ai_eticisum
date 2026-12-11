@@ -8,8 +8,8 @@
 | --- | --- | --- |
 | 2026-12-11 20:49 | `setlist_mvp_tables`（20261211114937） | テーブル6つ、インデックス、RLS とポリシー、権限、`setlist_normalize_title` |
 | 2026-12-11 20:50 | `setlist_mvp_functions`（20261211115017） | 照合関数と修正用の関数8つ、実行権限 |
-
-| 2026-12-11 | `setlist_member_accounts`（適用後に記入） | `imd.setlist_member_accounts` の追加、`setlist_submissions.author_name` の追加（`20261211123000_setlist_member_accounts.sql`） |
+| 2026-12-11 21:36 | `setlist_member_accounts`（20261211123651） | `imd.setlist_member_accounts` の追加、`setlist_submissions.author_name` の追加（`20261211123000_setlist_member_accounts.sql`） |
+| （適用後に記入） | `setlist_publish_pending` | 保留をその場で公開する関数 `imd.setlist_publish_pending` の追加（`20261211124500_setlist_publish_pending.sql`） |
 
 最初のファイル（`20261211120000_setlist_mvp.sql`）は、本番では2回に分けて適用した。中身はファイルと同じ（コメントのみ省略）。そのため、Supabase 側の履歴名とリポジトリのファイル名は一致しない。新しい環境に作るときは、ファイル1本を適用すればよい。
 
@@ -77,6 +77,7 @@
 | `setlist_normalize_title(text)` | 曲名の正規化（NFKC、小文字化、空白と記号の除去。「ー」は残す） |
 | `setlist_match_spotify(setlist_id)` | 正規化後に完全一致し、候補が1曲だけの曲にリンクを付ける |
 | `setlist_update_field` / `setlist_replace_songs` / `setlist_set_song_spotify` / `setlist_replace_costars` | チャットからの修正 |
+| `setlist_publish_pending` | 保留を保存済みの抽出結果からその場で公開（メンバーアカウントも学習） |
 | `setlist_requeue_submission` / `setlist_discard_submission` | 保留の再処理・破棄 |
 | `setlist_revert_edit` | 修正の取り消し |
 
@@ -88,6 +89,7 @@
 
 ```sql
 drop function if exists
+  imd.setlist_publish_pending(uuid, uuid, text),
   imd.setlist_revert_edit(bigint, text),
   imd.setlist_discard_submission(uuid, text),
   imd.setlist_requeue_submission(uuid, uuid, text),

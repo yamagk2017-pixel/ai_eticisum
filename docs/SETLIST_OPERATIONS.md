@@ -84,7 +84,8 @@ from imd.setlist_submissions where status = 'pending' order by created_at desc;
 | 曲目を直す（追加・削除・並べ替え・表記） | `select imd.setlist_replace_songs('<id>', '[{"title":"曲名","kind":"song","is_encore":false}, ...]'::jsonb);` 曲目全体を送り直す。`spotify_track_id` を書かなければ自動照合 |
 | 1曲の Spotify リンクを付ける・外す | `select imd.setlist_set_song_spotify('<id>', <曲順>, '<track id>');`（外すときは `null`） |
 | 共演者を直す | `select imd.setlist_replace_costars('<id>', '[{"name":"…","group_id":null}]'::jsonb);` |
-| 保留をグループに紐づけて公開 | `select imd.setlist_requeue_submission('<submission id>', '<group id>');` → 翌朝の Cron、または `/api/setlist/process` を呼ぶと公開される |
+| 保留をグループに紐づけて今すぐ公開 | `select imd.setlist_publish_pending('<submission id>', '<group id>');` 保存済みの抽出結果からその場で公開し、新しい setlist id を返す。投稿者が公式以外なら `setlist_member_accounts` に覚える。開催日が投稿に無ければブランクのまま（TicketDive 補完はしない。必要なら `setlist_update_field` で入れる）。Spotify リンクはキャッシュ済みの曲だけ即時、残りは翌朝の Cron で付く |
+| 保留を最初から処理し直す（抽出をやり直したい、取得失敗だった） | `select imd.setlist_requeue_submission('<submission id>', '<group id>');` → 翌朝の Cron、または同じ投稿を共有ボタンから送り直すと処理される |
 | メンバーのアカウントを登録・修正する | `insert into imd.setlist_member_accounts (handle, group_id, source) values (lower('<handle>'), '<group id>', 'manual') on conflict (handle) do update set group_id = excluded.group_id, source = 'manual';`（削除は `delete from imd.setlist_member_accounts where handle = lower('<handle>');`） |
 | 保留を破棄 | `select imd.setlist_discard_submission('<submission id>');` |
 | 修正を取り消す | `select id, action, field, before, after from imd.setlist_edits where setlist_id = '<id>' order by id desc;` で履歴を見て `select imd.setlist_revert_edit(<edit id>);` |
