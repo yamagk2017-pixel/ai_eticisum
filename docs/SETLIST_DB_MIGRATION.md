@@ -9,7 +9,7 @@
 | 2026-12-11 20:49 | `setlist_mvp_tables`（20261211114937） | テーブル6つ、インデックス、RLS とポリシー、権限、`setlist_normalize_title` |
 | 2026-12-11 20:50 | `setlist_mvp_functions`（20261211115017） | 照合関数と修正用の関数8つ、実行権限 |
 | 2026-12-11 21:36 | `setlist_member_accounts`（20261211123651） | `imd.setlist_member_accounts` の追加、`setlist_submissions.author_name` の追加（`20261211123000_setlist_member_accounts.sql`） |
-| （適用後に記入） | `setlist_publish_pending` | 保留をその場で公開する関数 `imd.setlist_publish_pending` の追加（`20261211124500_setlist_publish_pending.sql`） |
+| 2026-12-11 21:39 | `setlist_publish_pending`（20261211123947） | 保留をその場で公開する関数 `imd.setlist_publish_pending` の追加（`20261211124500_setlist_publish_pending.sql`） |
 
 最初のファイル（`20261211120000_setlist_mvp.sql`）は、本番では2回に分けて適用した。中身はファイルと同じ（コメントのみ省略）。そのため、Supabase 側の履歴名とリポジトリのファイル名は一致しない。新しい環境に作るときは、ファイル1本を適用すればよい。
 
