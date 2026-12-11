@@ -35,7 +35,9 @@ async function readBody(request: Request): Promise<Record<string, string>> {
 /**
  * POST /api/setlist/ingest  (Authorization: Bearer SETLIST_INGEST_TOKEN)
  * body: { "url": "https://x.com/.../status/...", "text": "optional pasted text" }
- * Processes right away and answers with a one-line Japanese message for the share sheet.
+ * Saves the post and answers with a one-line Japanese message for the share sheet. With
+ * SETLIST_AI_EXTRACTION=openai it is read and published right away; otherwise it waits for
+ * Claude Code (.claude/skills/setlist-process).
  */
 export async function POST(request: Request) {
   const body = await readBody(request);
@@ -63,7 +65,9 @@ export async function POST(request: Request) {
     const message =
       result.status === "published"
         ? `公開しました：${result.groupName ?? ""}${(result.setlistCount ?? 1) > 1 ? ` ${result.setlistCount}公演` : ""}（${result.songs}曲、Spotifyリンク${result.spotifyLinked}曲）`
-        : REASON_LABEL[result.pendingReason ?? ""] ?? "保留しました";
+        : result.status === "queued"
+          ? "受け付けました（読み取り待ち）"
+          : REASON_LABEL[result.pendingReason ?? ""] ?? "保留しました";
     return NextResponse.json({
       ok: true,
       ...result,
