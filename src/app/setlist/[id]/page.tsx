@@ -105,18 +105,20 @@ export default async function SetlistDetailPage({ params }: PageProps) {
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4 lg:gap-6">
           <div className="min-w-0 space-y-2">
             <p className="text-xs font-semibold uppercase tracking-[0.3em] text-[var(--ui-link)]">SETLIST</p>
-            <h1 className="font-mincho-jp text-3xl font-normal leading-tight tracking-tight sm:text-5xl lg:text-6xl">
-              {groupHref ? (
-                <Link href={groupHref} className="hover:underline">
-                  {group?.name_ja}
-                </Link>
-              ) : (
-                group?.name_ja
-              )}
-            </h1>
-            {item.event_name ? (
-              <p className="font-mincho-jp text-lg leading-snug text-[var(--ui-text-muted)] sm:text-xl">{item.event_name}</p>
+            {group?.name_ja ? (
+              <p className="font-mincho-jp text-lg leading-snug text-[var(--ui-text-muted)] sm:text-xl">
+                {groupHref ? (
+                  <Link href={groupHref} className="hover:underline">
+                    {group.name_ja}
+                  </Link>
+                ) : (
+                  group.name_ja
+                )}
+              </p>
             ) : null}
+            <h1 className="font-mincho-jp text-3xl font-normal leading-tight tracking-tight sm:text-5xl lg:text-6xl">
+              {item.event_name ?? "セットリスト"}
+            </h1>
           </div>
           {imageUrl ? (
             <Image
@@ -130,36 +132,23 @@ export default async function SetlistDetailPage({ params }: PageProps) {
           ) : null}
         </div>
         {dateText || item.venue_name || item.costars.length > 0 ? (
-          <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 pt-4 text-sm">
-            {dateText ? (
-              <>
-                <dt className="font-semibold text-[var(--ui-text-subtle)]">開催日時</dt>
-                <dd>{dateText}</dd>
-              </>
-            ) : null}
-            {item.venue_name ? (
-              <>
-                <dt className="font-semibold text-[var(--ui-text-subtle)]">会場</dt>
-                <dd className="break-words">{item.venue_name}</dd>
-              </>
-            ) : null}
+          <div className="space-y-1 pt-4 text-sm">
+            {dateText ? <p>{dateText}</p> : null}
+            {item.venue_name ? <p className="break-words">{item.venue_name}</p> : null}
             {item.costars.length > 0 ? (
-              <>
-                <dt className="font-semibold text-[var(--ui-text-subtle)]">共演者</dt>
-                <dd className="flex flex-wrap gap-x-3 gap-y-1">
-                  {item.costars.map((c) =>
-                    c.group?.slug ? (
-                      <Link key={c.position} href={`/setlist/group/${c.group.slug}`} className="text-[var(--ui-link)] hover:underline">
-                        {c.name}
-                      </Link>
-                    ) : (
-                      <span key={c.position}>{c.name}</span>
-                    ),
-                  )}
-                </dd>
-              </>
+              <p className="flex flex-wrap gap-x-3 gap-y-1">
+                {item.costars.map((c) =>
+                  c.group?.slug ? (
+                    <Link key={c.position} href={`/setlist/group/${c.group.slug}`} className="text-[var(--ui-link)] hover:underline">
+                      {c.name}
+                    </Link>
+                  ) : (
+                    <span key={c.position}>{c.name}</span>
+                  ),
+                )}
+              </p>
             ) : null}
-          </dl>
+          </div>
         ) : null}
         <div className="nandatte-profile-divider mt-4 h-px w-full bg-zinc-300" />
       </header>
