@@ -12,6 +12,7 @@
 | 2026-12-11 21:39 | `setlist_publish_pending`（20261211123947） | 保留をその場で公開する関数 `imd.setlist_publish_pending` の追加（`20261211124500_setlist_publish_pending.sql`） |
 | 2026-12-11 22:16 | `setlist_performances`（20261211131618） | `setlists.part_index` の追加、`setlist_publish_pending` の複数公演対応、`setlist_reextract_submission` の追加（`20261211140000_setlist_performances.sql`） |
 | 2026-12-11 22:31 | `setlist_claude_reader`（20261211133135） | Claude Code での読み取り用に `setlist_save_extraction` と `setlist_hold_submission` を追加（`20261211150000_setlist_claude_reader.sql`） |
+| 2026-12-11 23:48 | `setlist_match_newest_release` | `setlist_match_spotify` を、同じ曲名が複数あるとき一番新しいリリースに付けるよう変更（`20261211160000_setlist_match_newest_release.sql`） |
 
 最初のファイル（`20261211120000_setlist_mvp.sql`）は、本番では2回に分けて適用した。中身はファイルと同じ（コメントのみ省略）。そのため、Supabase 側の履歴名とリポジトリのファイル名は一致しない。新しい環境に作るときは、ファイル1本を適用すればよい。
 
@@ -78,7 +79,7 @@
 | 関数 | 用途 |
 | --- | --- |
 | `setlist_normalize_title(text)` | 曲名の正規化（NFKC、小文字化、空白と記号の除去。「ー」は残す） |
-| `setlist_match_spotify(setlist_id)` | 正規化後に完全一致し、候補が1曲だけの曲にリンクを付ける |
+| `setlist_match_spotify(setlist_id)` | 正規化後に完全一致した曲にリンクを付ける。同じ曲名が複数のリリース（シングルとアルバムなど）にあるときは、一番新しいリリースの曲にする |
 | `setlist_update_field` / `setlist_replace_songs` / `setlist_set_song_spotify` / `setlist_replace_costars` | チャットからの修正 |
 | `setlist_publish_pending` | 保留を保存済みの抽出結果からその場で公開（メンバーアカウントも学習） |
 | `setlist_requeue_submission` / `setlist_discard_submission` | 保留の再処理・破棄 |
