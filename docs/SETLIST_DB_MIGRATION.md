@@ -11,7 +11,7 @@
 | 2026-12-11 21:36 | `setlist_member_accounts`（20261211123651） | `imd.setlist_member_accounts` の追加、`setlist_submissions.author_name` の追加（`20261211123000_setlist_member_accounts.sql`） |
 | 2026-12-11 21:39 | `setlist_publish_pending`（20261211123947） | 保留をその場で公開する関数 `imd.setlist_publish_pending` の追加（`20261211124500_setlist_publish_pending.sql`） |
 | 2026-12-11 22:16 | `setlist_performances`（20261211131618） | `setlists.part_index` の追加、`setlist_publish_pending` の複数公演対応、`setlist_reextract_submission` の追加（`20261211140000_setlist_performances.sql`） |
-| 適用後に記入 | `setlist_claude_reader` | Claude Code での読み取り用に `setlist_save_extraction` と `setlist_hold_submission` を追加（`20261211150000_setlist_claude_reader.sql`） |
+| 2026-12-11 22:31 | `setlist_claude_reader`（20261211133135） | Claude Code での読み取り用に `setlist_save_extraction` と `setlist_hold_submission` を追加（`20261211150000_setlist_claude_reader.sql`） |
 
 最初のファイル（`20261211120000_setlist_mvp.sql`）は、本番では2回に分けて適用した。中身はファイルと同じ（コメントのみ省略）。そのため、Supabase 側の履歴名とリポジトリのファイル名は一致しない。新しい環境に作るときは、ファイル1本を適用すればよい。
 
