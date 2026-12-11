@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getGroupBySlug, listSetlists } from "@/lib/setlist/queries";
 import { SetlistCardList } from "../../setlist-card-list";
+import { SetlistMain } from "../../setlist-main";
 
 export const revalidate = 60;
 
@@ -20,7 +21,7 @@ export default async function SetlistGroupPage({ params }: PageProps) {
   if (!group) notFound();
   const items = await listSetlists({ groupId: group.id, limit: 100 });
   return (
-    <>
+    <SetlistMain>
       <Link href="/setlist" className="text-xs text-[var(--ui-text-subtle)] hover:text-[var(--ui-text)]">
         ← セットリー
       </Link>
@@ -29,6 +30,6 @@ export default async function SetlistGroupPage({ params }: PageProps) {
         <h1 className="text-2xl font-bold">{group.name_ja}のセットリスト</h1>
       </header>
       <SetlistCardList items={items} showGroup={false} />
-    </>
+    </SetlistMain>
   );
 }
