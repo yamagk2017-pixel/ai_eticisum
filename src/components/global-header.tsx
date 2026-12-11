@@ -331,6 +331,13 @@ export function GlobalHeader() {
                       >
                         ドコナノ
                       </Link>
+                      <Link
+                        href="/setlist"
+                        onClick={() => setMenuOpen(false)}
+                        className="rounded-lg px-3 py-2 text-xs text-[var(--ui-text)] hover:bg-[var(--ui-panel-soft)]"
+                      >
+                        セットリー
+                      </Link>
                       <div className="mt-1 rounded-lg px-3 py-2">
                         <p className="text-[10px] text-[var(--ui-text-subtle)]">デザイン切り替え</p>
                         <div className="mt-2 grid grid-cols-2 gap-2">
