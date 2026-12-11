@@ -10,7 +10,7 @@ export type SetlistSong = {
 
 export type SetlistCostar = { position: number; name: string; group_id: string | null };
 
-export type SetlistGroup = { id: string; name_ja: string | null; slug: string | null };
+export type SetlistGroup = { id: string; name_ja: string | null; slug: string | null; artist_image_url?: string | null };
 
 export type SetlistSummary = {
   id: string;
@@ -31,7 +31,7 @@ export type SetlistDetail = SetlistSummary & {
 };
 
 const SUMMARY_SELECT =
-  "id,event_name,event_date,start_time,venue_name,created_at,group:groups(id,name_ja,slug),songs:setlist_songs(count)";
+  "id,event_name,event_date,start_time,venue_name,created_at,group:groups(id,name_ja,slug,artist_image_url),songs:setlist_songs(count)";
 
 type RawSummary = Omit<SetlistSummary, "song_count" | "group"> & {
   group: SetlistGroup | SetlistGroup[] | null;

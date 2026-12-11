@@ -1,5 +1,6 @@
 import { listSetlists } from "@/lib/setlist/queries";
 import { SetlistCardList } from "./setlist-card-list";
+import { SetlistMain } from "./setlist-main";
 
 export const revalidate = 60;
 
@@ -10,13 +11,13 @@ export default async function SetlistHomePage() {
     return [];
   });
   return (
-    <>
+    <SetlistMain>
       <header className="flex flex-col gap-2">
         <p className="text-xs font-semibold uppercase tracking-[0.3em] text-[var(--ui-link)]">SETLIST</p>
         <h1 className="text-3xl font-bold">セットリー</h1>
         <p className="text-sm text-[var(--ui-text-muted)]">アイドルのライブで披露された曲を、公式の投稿からまとめています。</p>
       </header>
       <SetlistCardList items={items} />
-    </>
+    </SetlistMain>
   );
 }
