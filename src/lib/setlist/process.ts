@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createServerClient } from "@/lib/supabase/server";
-import { extractSetlist, type SetlistExtraction } from "./extract";
+import { extractSetlist, performancesOf, type SetlistExtraction } from "./extract";
 import { ensureSpotifyCatalog } from "./spotify-catalog";
 import { findTicketDiveEvent } from "./ticketdive";
 import { fetchXPost, parseXPostUrl } from "./x-post";
@@ -47,6 +47,8 @@ export type ProcessResult = {
   status: "published" | "pending" | "discarded";
   pendingReason?: PendingReason;
   setlistId?: string;
+  /** more than 1 when the post had several shows (昼の部・夜の部 ...) */
+  setlistCount?: number;
   groupName?: string | null;
   songs?: number;
   spotifyLinked?: number;
@@ -227,7 +229,8 @@ export async function processSubmission(submissionId: string): Promise<ProcessRe
     }
   }
 
-  if (!extraction.is_setlist || extraction.songs.length === 0) {
+  const performances = performancesOf(extraction);
+  if (!extraction.is_setlist || performances.length === 0) {
     await setPending(supabase, sub.id, "no_setlist");
     return { submissionId: sub.id, status: "pending", pendingReason: "no_setlist" };
   }
@@ -263,89 +266,111 @@ export async function processSubmission(submissionId: string): Promise<ProcessRe
   if (!officialGroupId) await rememberMemberAccount(supabase, sub.author_handle, groupId);
   const group = groups.find((g) => g.id === groupId) ?? null;
 
-  // 4. Create or update the setlist, never touching hand-fixed fields.
-  let setlist: SetlistRow | null = null;
-  if (sub.setlist_id) {
+  // 4. TicketDive fills the date when the post has none (once for all shows).
+  const ticketdive = extraction.event_date
+    ? null
+    : await findTicketDiveEvent(supabase, groupId, sub.posted_at).catch(() => null);
+
+  // 5. One setlist per show (昼の部・夜の部 ...), never touching hand-fixed fields.
+  const existing = await supabase
+    .schema("imd")
+    .from("setlists")
+    .select("*")
+    .eq("submission_id", sub.id);
+  const existingByPart = new Map<number, SetlistRow>();
+  for (const row of (existing.data ?? []) as Array<SetlistRow & { part_index: number }>) {
+    existingByPart.set(row.part_index ?? 0, row);
+  }
+  if (!existingByPart.has(0) && sub.setlist_id) {
     const cur = await supabase.schema("imd").from("setlists").select("*").eq("id", sub.setlist_id).maybeSingle();
-    setlist = (cur.data as SetlistRow | null) ?? null;
+    if (cur.data) existingByPart.set(0, cur.data as SetlistRow);
   }
-  const locked = new Set(setlist?.locked_fields ?? []);
-  const sources: Record<string, string> = { ...(setlist?.field_sources ?? {}) };
-  const fields: Record<string, unknown> = {};
-  const put = (field: "event_name" | "event_date" | "start_time" | "venue_name", value: string | null, source: string | null) => {
-    if (locked.has(field)) return;
-    fields[field] = value;
-    if (value && source) sources[field] = source;
-    else delete sources[field];
-  };
-  put("event_name", extraction.event_name, extraction.sources.event_name);
-  put("event_date", extraction.event_date, extraction.sources.event_date);
-  put("start_time", extraction.start_time, extraction.sources.start_time);
-  put("venue_name", extraction.venue_name, extraction.sources.venue_name);
 
-  // 5. TicketDive fills the gaps when the date is not written in the post.
-  let ticketdiveUrl: string | null = null;
-  if (!locked.has("event_date") && !fields.event_date) {
-    const td = await findTicketDiveEvent(supabase, groupId, sub.posted_at).catch(() => null);
-    if (td) {
-      ticketdiveUrl = td.eventUrl;
-      put("event_date", td.eventDate, "ticketdive");
-      if (!fields.event_name) put("event_name", td.eventName, "ticketdive");
-      if (!fields.venue_name && td.venueName) put("venue_name", td.venueName, "ticketdive");
+  const setlistIds: string[] = [];
+  let songCount = 0;
+  for (const [index, performance] of performances.entries()) {
+    const setlist = existingByPart.get(index) ?? null;
+    const locked = new Set(setlist?.locked_fields ?? []);
+    const sources: Record<string, string> = { ...(setlist?.field_sources ?? {}) };
+    const fields: Record<string, unknown> = {};
+    const put = (field: "event_name" | "event_date" | "start_time" | "venue_name", value: string | null, source: string | null) => {
+      if (locked.has(field)) return;
+      fields[field] = value;
+      if (value && source) sources[field] = source;
+      else delete sources[field];
+    };
+    put("event_name", extraction.event_name, extraction.sources.event_name);
+    put("event_date", extraction.event_date, extraction.sources.event_date);
+    put("start_time", performance.start_time, extraction.sources.start_time);
+    put("venue_name", extraction.venue_name, extraction.sources.venue_name);
+
+    let ticketdiveUrl: string | null = null;
+    if (ticketdive && !locked.has("event_date") && !fields.event_date) {
+      ticketdiveUrl = ticketdive.eventUrl;
+      put("event_date", ticketdive.eventDate, "ticketdive");
+      if (!fields.event_name) put("event_name", ticketdive.eventName, "ticketdive");
+      if (!fields.venue_name && ticketdive.venueName) put("venue_name", ticketdive.venueName, "ticketdive");
     }
-  }
-  if (!locked.has("songs")) sources.songs = extraction.sources.songs ?? "text";
-  if (!locked.has("costars") && extraction.costars.length > 0) sources.costars = extraction.sources.costars ?? "text";
+    if (performance.label && !locked.has("event_name")) {
+      const base = typeof fields.event_name === "string" ? fields.event_name : "";
+      fields.event_name = base ? `${base}（${performance.label}）` : performance.label;
+    }
+    if (!locked.has("songs")) sources.songs = extraction.sources.songs ?? "text";
+    if (!locked.has("costars") && extraction.costars.length > 0) sources.costars = extraction.sources.costars ?? "text";
 
-  const record = {
-    ...fields,
-    group_id: locked.has("group_id") && setlist ? setlist.group_id : groupId,
-    submission_id: sub.id,
-    source_url: sub.source_url,
-    source_tweet_id: sub.tweet_id,
-    ...(ticketdiveUrl ? { ticketdive_event_url: ticketdiveUrl } : {}),
-    field_sources: sources,
-    updated_at: new Date().toISOString(),
-  };
+    const record = {
+      ...fields,
+      group_id: locked.has("group_id") && setlist ? setlist.group_id : groupId,
+      submission_id: sub.id,
+      part_index: index,
+      source_url: sub.source_url,
+      source_tweet_id: sub.tweet_id,
+      ...(ticketdiveUrl ? { ticketdive_event_url: ticketdiveUrl } : {}),
+      field_sources: sources,
+      updated_at: new Date().toISOString(),
+    };
 
-  let setlistId: string;
-  if (setlist) {
-    const up = await supabase.schema("imd").from("setlists").update(record).eq("id", setlist.id);
-    if (up.error) throw new Error(`setlist update: ${up.error.message}`);
-    setlistId = setlist.id;
-  } else {
-    const ins = await supabase.schema("imd").from("setlists").insert(record).select("id").single();
-    if (ins.error) throw new Error(`setlist insert: ${ins.error.message}`);
-    setlistId = ins.data.id as string;
-  }
+    let setlistId: string;
+    if (setlist) {
+      const up = await supabase.schema("imd").from("setlists").update(record).eq("id", setlist.id);
+      if (up.error) throw new Error(`setlist update: ${up.error.message}`);
+      setlistId = setlist.id;
+    } else {
+      const ins = await supabase.schema("imd").from("setlists").insert(record).select("id").single();
+      if (ins.error) throw new Error(`setlist insert: ${ins.error.message}`);
+      setlistId = ins.data.id as string;
+    }
+    setlistIds.push(setlistId);
+    songCount += performance.songs.length;
 
-  if (!locked.has("songs")) {
-    await supabase.schema("imd").from("setlist_songs").delete().eq("setlist_id", setlistId);
-    const songs = extraction.songs.map((s, i) => ({
-      setlist_id: setlistId,
-      position: i + 1,
-      title: s.title.trim(),
-      kind: s.kind,
-      is_encore: s.is_encore,
-    }));
-    const ins = await supabase.schema("imd").from("setlist_songs").insert(songs);
-    if (ins.error) throw new Error(`songs insert: ${ins.error.message}`);
-  }
-
-  if (!locked.has("costars")) {
-    await supabase.schema("imd").from("setlist_costars").delete().eq("setlist_id", setlistId);
-    const own = normalizeName(group?.name_ja);
-    const costars = extraction.costars
-      .filter((name) => normalizeName(name) !== own)
-      .map((name, i) => ({
+    if (!locked.has("songs")) {
+      await supabase.schema("imd").from("setlist_songs").delete().eq("setlist_id", setlistId);
+      const songs = performance.songs.map((s, i) => ({
         setlist_id: setlistId,
         position: i + 1,
-        name,
-        group_id: byNorm.get(normalizeName(name))?.id ?? null,
+        title: s.title.trim(),
+        kind: s.kind,
+        is_encore: s.is_encore,
       }));
-    if (costars.length > 0) {
-      const ins = await supabase.schema("imd").from("setlist_costars").insert(costars);
-      if (ins.error) throw new Error(`costars insert: ${ins.error.message}`);
+      const ins = await supabase.schema("imd").from("setlist_songs").insert(songs);
+      if (ins.error) throw new Error(`songs insert: ${ins.error.message}`);
+    }
+
+    if (!locked.has("costars")) {
+      await supabase.schema("imd").from("setlist_costars").delete().eq("setlist_id", setlistId);
+      const own = normalizeName(group?.name_ja);
+      const costars = extraction.costars
+        .filter((name) => normalizeName(name) !== own)
+        .map((name, i) => ({
+          setlist_id: setlistId,
+          position: i + 1,
+          name,
+          group_id: byNorm.get(normalizeName(name))?.id ?? null,
+        }));
+      if (costars.length > 0) {
+        const ins = await supabase.schema("imd").from("setlist_costars").insert(costars);
+        if (ins.error) throw new Error(`costars insert: ${ins.error.message}`);
+      }
     }
   }
 
@@ -353,8 +378,10 @@ export async function processSubmission(submissionId: string): Promise<ProcessRe
   let spotifyLinked = 0;
   try {
     await ensureSpotifyCatalog(supabase, groupId);
-    const rpc = await supabase.schema("imd").rpc("setlist_match_spotify", { p_setlist_id: setlistId });
-    if (!rpc.error) spotifyLinked = Number(rpc.data ?? 0);
+    for (const id of setlistIds) {
+      const rpc = await supabase.schema("imd").rpc("setlist_match_spotify", { p_setlist_id: id });
+      if (!rpc.error) spotifyLinked += Number(rpc.data ?? 0);
+    }
   } catch (error) {
     console.error("[setlist] spotify", error);
   }
@@ -365,7 +392,7 @@ export async function processSubmission(submissionId: string): Promise<ProcessRe
     .update({
       status: "published",
       pending_reason: null,
-      setlist_id: setlistId,
+      setlist_id: setlistIds[0],
       updated_at: new Date().toISOString(),
     })
     .eq("id", sub.id);
@@ -373,9 +400,10 @@ export async function processSubmission(submissionId: string): Promise<ProcessRe
   return {
     submissionId: sub.id,
     status: "published",
-    setlistId,
+    setlistId: setlistIds[0],
+    setlistCount: setlistIds.length,
     groupName: group?.name_ja ?? null,
-    songs: extraction.songs.length,
+    songs: songCount,
     spotifyLinked,
   };
 }

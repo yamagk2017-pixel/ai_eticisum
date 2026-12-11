@@ -8,7 +8,7 @@
 
 1. 共有ボタンから `POST /api/setlist/ingest` に URL が届く（合言葉 `SETLIST_INGEST_TOKEN` 必須）。
 2. 投稿の本文と画像を取得する（react-tweet の公開埋め込み用エンドポイント。X API は使わない）。
-3. OpenAI（`SETLIST_OPENAI_MODEL`、既定 `gpt-5.4-mini`）が本文と画像からセトリ・イベント名・日時・会場・共演者を読み取る。
+3. OpenAI（`SETLIST_OPENAI_MODEL`、既定 `gpt-5.4-mini`）が本文と画像からセトリ・イベント名・日時・会場・共演者を読み取る。昼の部・夜の部など1投稿に複数公演があれば公演ごとに別のセトリにし、イベント名の後ろに「（昼の部）」のように付ける（`setlists.part_index` で区別）。生誕コラボやソロコーナーなど公演内のステージは、その公演のセトリに含める（他の出演者だけのセトリは載せない）。昼夜公演や特別企画のような変則的な投稿は、AI の読み取りが完全でない前提で、公開後にチャットから直す。
 4. グループを次の順で決める。決まれば公開、決まらなければ保留。
    1. チャットで指定したグループ
    2. 投稿者が `imd.external_ids`（service = `x`）に登録された公式アカウント
@@ -85,7 +85,8 @@ from imd.setlist_submissions where status = 'pending' order by created_at desc;
 | 1曲の Spotify リンクを付ける・外す | `select imd.setlist_set_song_spotify('<id>', <曲順>, '<track id>');`（外すときは `null`） |
 | 共演者を直す | `select imd.setlist_replace_costars('<id>', '[{"name":"…","group_id":null}]'::jsonb);` |
 | 保留をグループに紐づけて今すぐ公開 | `select imd.setlist_publish_pending('<submission id>', '<group id>');` 保存済みの抽出結果からその場で公開し、新しい setlist id を返す。投稿者が公式以外なら `setlist_member_accounts` に覚える。開催日が投稿に無ければブランクのまま（TicketDive 補完はしない。必要なら `setlist_update_field` で入れる）。Spotify リンクはキャッシュ済みの曲だけ即時、残りは翌朝の Cron で付く |
-| 保留を最初から処理し直す（抽出をやり直したい、取得失敗だった） | `select imd.setlist_requeue_submission('<submission id>', '<group id>');` → 翌朝の Cron、または同じ投稿を共有ボタンから送り直すと処理される |
+| 保留を最初から処理し直す（取得失敗だった） | `select imd.setlist_requeue_submission('<submission id>', '<group id>');` → 翌朝の Cron、または同じ投稿を共有ボタンから送り直すと処理される |
+| AI の読み取りをやり直す（昼夜が混ざった、曲が抜けたなど） | `select imd.setlist_reextract_submission('<submission id>', '<group id>');` 保存済みの抽出結果を消して再処理待ちにする。同じ投稿を共有ボタンから送り直すと、その場で読み直して公開済みのセトリを上書きする（手で直した項目はそのまま）。公演が減った場合、余ったセトリは残るので `setlist_update_field(..., 'is_published', 'false')` で非公開にする |
 | メンバーのアカウントを登録・修正する | `insert into imd.setlist_member_accounts (handle, group_id, source) values (lower('<handle>'), '<group id>', 'manual') on conflict (handle) do update set group_id = excluded.group_id, source = 'manual';`（削除は `delete from imd.setlist_member_accounts where handle = lower('<handle>');`） |
 | 保留を破棄 | `select imd.setlist_discard_submission('<submission id>');` |
 | 修正を取り消す | `select id, action, field, before, after from imd.setlist_edits where setlist_id = '<id>' order by id desc;` で履歴を見て `select imd.setlist_revert_edit(<edit id>);` |

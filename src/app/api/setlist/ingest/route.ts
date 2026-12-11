@@ -62,7 +62,7 @@ export async function POST(request: Request) {
     const base = process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.musicite.net";
     const message =
       result.status === "published"
-        ? `公開しました：${result.groupName ?? ""}（${result.songs}曲、Spotifyリンク${result.spotifyLinked}曲）`
+        ? `公開しました：${result.groupName ?? ""}${(result.setlistCount ?? 1) > 1 ? ` ${result.setlistCount}公演` : ""}（${result.songs}曲、Spotifyリンク${result.spotifyLinked}曲）`
         : REASON_LABEL[result.pendingReason ?? ""] ?? "保留しました";
     return NextResponse.json({
       ok: true,

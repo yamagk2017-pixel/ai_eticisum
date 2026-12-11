@@ -10,6 +10,7 @@
 | 2026-12-11 20:50 | `setlist_mvp_functions`（20261211115017） | 照合関数と修正用の関数8つ、実行権限 |
 | 2026-12-11 21:36 | `setlist_member_accounts`（20261211123651） | `imd.setlist_member_accounts` の追加、`setlist_submissions.author_name` の追加（`20261211123000_setlist_member_accounts.sql`） |
 | 2026-12-11 21:39 | `setlist_publish_pending`（20261211123947） | 保留をその場で公開する関数 `imd.setlist_publish_pending` の追加（`20261211124500_setlist_publish_pending.sql`） |
+| 2026-12-11 22:16 | `setlist_performances`（20261211131618） | `setlists.part_index` の追加、`setlist_publish_pending` の複数公演対応、`setlist_reextract_submission` の追加（`20261211140000_setlist_performances.sql`） |
 
 最初のファイル（`20261211120000_setlist_mvp.sql`）は、本番では2回に分けて適用した。中身はファイルと同じ（コメントのみ省略）。そのため、Supabase 側の履歴名とリポジトリのファイル名は一致しない。新しい環境に作るときは、ファイル1本を適用すればよい。
 
@@ -37,6 +38,7 @@
 | カラム | 意味 |
 | --- | --- |
 | `group_id` | IMDB のグループ（必須） |
+| `part_index` | 1投稿に複数公演があるときの順番（0から）。`submission_id` と組で一意 |
 | `event_name` / `event_date` / `start_time` / `venue_name` | イベント名 / 開催日 / 開演時刻（HH:MM） / 会場。取れなければ null |
 | `source_url` / `source_tweet_id` | 出典の投稿 |
 | `ticketdive_event_url` | TicketDive で補完したときのイベント URL |
@@ -79,6 +81,7 @@
 | `setlist_update_field` / `setlist_replace_songs` / `setlist_set_song_spotify` / `setlist_replace_costars` | チャットからの修正 |
 | `setlist_publish_pending` | 保留を保存済みの抽出結果からその場で公開（メンバーアカウントも学習） |
 | `setlist_requeue_submission` / `setlist_discard_submission` | 保留の再処理・破棄 |
+| `setlist_reextract_submission` | 保存済みの AI 抽出結果を消して再処理待ちにする |
 | `setlist_revert_edit` | 修正の取り消し |
 
 使い方は `docs/SETLIST_OPERATIONS.md` を参照。
@@ -89,6 +92,7 @@
 
 ```sql
 drop function if exists
+  imd.setlist_reextract_submission(uuid, uuid, text),
   imd.setlist_publish_pending(uuid, uuid, text),
   imd.setlist_revert_edit(bigint, text),
   imd.setlist_discard_submission(uuid, text),
