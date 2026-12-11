@@ -44,7 +44,8 @@ type GroupRow = { id: string; name_ja: string | null; slug: string | null };
 
 export type ProcessResult = {
   submissionId: string;
-  status: "published" | "pending" | "discarded";
+  /** queued: saved and waiting for Claude Code to read it (AI extraction off) */
+  status: "published" | "pending" | "discarded" | "queued";
   pendingReason?: PendingReason;
   setlistId?: string;
   /** more than 1 when the post had several shows (昼の部・夜の部 ...) */
@@ -54,6 +55,15 @@ export type ProcessResult = {
   spotifyLinked?: number;
   error?: string;
 };
+
+/**
+ * OpenAI extraction runs only when SETLIST_AI_EXTRACTION=openai.
+ * Otherwise posts wait as "queued" until Claude Code reads them on the operator's Mac
+ * (.claude/skills/setlist-process), so no API cost is incurred.
+ */
+export function isOpenAiExtractionEnabled() {
+  return process.env.SETLIST_AI_EXTRACTION === "openai";
+}
 
 export function normalizeName(value: string | null | undefined) {
   return (value ?? "")
@@ -211,6 +221,14 @@ export async function processSubmission(submissionId: string): Promise<ProcessRe
 
   // 2. AI extraction (kept on the submission so a requeue does not pay twice).
   let extraction = sub.extraction;
+  if (!extraction && !isOpenAiExtractionEnabled()) {
+    await supabase
+      .schema("imd")
+      .from("setlist_submissions")
+      .update({ status: "queued", pending_reason: null, updated_at: new Date().toISOString() })
+      .eq("id", sub.id);
+    return { submissionId: sub.id, status: "queued" };
+  }
   if (!extraction) {
     try {
       extraction = await extractSetlist({

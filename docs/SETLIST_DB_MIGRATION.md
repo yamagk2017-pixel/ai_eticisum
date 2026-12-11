@@ -11,6 +11,7 @@
 | 2026-12-11 21:36 | `setlist_member_accounts`（20261211123651） | `imd.setlist_member_accounts` の追加、`setlist_submissions.author_name` の追加（`20261211123000_setlist_member_accounts.sql`） |
 | 2026-12-11 21:39 | `setlist_publish_pending`（20261211123947） | 保留をその場で公開する関数 `imd.setlist_publish_pending` の追加（`20261211124500_setlist_publish_pending.sql`） |
 | 2026-12-11 22:16 | `setlist_performances`（20261211131618） | `setlists.part_index` の追加、`setlist_publish_pending` の複数公演対応、`setlist_reextract_submission` の追加（`20261211140000_setlist_performances.sql`） |
+| 適用後に記入 | `setlist_claude_reader` | Claude Code での読み取り用に `setlist_save_extraction` と `setlist_hold_submission` を追加（`20261211150000_setlist_claude_reader.sql`） |
 
 最初のファイル（`20261211120000_setlist_mvp.sql`）は、本番では2回に分けて適用した。中身はファイルと同じ（コメントのみ省略）。そのため、Supabase 側の履歴名とリポジトリのファイル名は一致しない。新しい環境に作るときは、ファイル1本を適用すればよい。
 
@@ -25,7 +26,7 @@
 | `source_url` / `source_kind` | 投稿 URL / `x` か `text`（本文の貼り付けのみ） |
 | `author_handle` / `posted_at` | 投稿者の X アカウント / 投稿日時 |
 | `raw_text` / `image_urls` | 本文 / 添付画像の URL |
-| `extraction` | AI の読み取り結果（JSON）。再処理で AI を再度呼ばないよう保存する |
+| `extraction` | AI の読み取り結果（JSON）。空なら読み取り待ち。Claude Code が読んだときは `reader` = `claude` が入る |
 | `status` | `processing` `queued`（再処理待ち） `published` `pending`（保留） `discarded` |
 | `pending_reason` | 保留の理由: `unofficial_account` `group_unresolved` `no_setlist` `extraction_failed` `fetch_failed` |
 | `candidate_group_id` | 公式以外の投稿で、名前から推定したグループ |
@@ -82,6 +83,8 @@
 | `setlist_publish_pending` | 保留を保存済みの抽出結果からその場で公開（メンバーアカウントも学習） |
 | `setlist_requeue_submission` / `setlist_discard_submission` | 保留の再処理・破棄 |
 | `setlist_reextract_submission` | 保存済みの AI 抽出結果を消して再処理待ちにする |
+| `setlist_save_extraction` | Claude Code が読み取った結果を保存して公開する |
+| `setlist_hold_submission` | Claude Code が判断できなかった投稿を保留にする |
 | `setlist_revert_edit` | 修正の取り消し |
 
 使い方は `docs/SETLIST_OPERATIONS.md` を参照。
@@ -92,6 +95,8 @@
 
 ```sql
 drop function if exists
+  imd.setlist_hold_submission(uuid, text, text, jsonb, uuid, text),
+  imd.setlist_save_extraction(uuid, jsonb, uuid, text),
   imd.setlist_reextract_submission(uuid, uuid, text),
   imd.setlist_publish_pending(uuid, uuid, text),
   imd.setlist_revert_edit(bigint, text),
