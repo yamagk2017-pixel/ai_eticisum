@@ -1,0 +1,86 @@
+# セットリー（/setlist）運用手順
+
+テーブル定義・適用記録・元に戻す手順は `docs/SETLIST_DB_MIGRATION.md` を参照。
+
+セットリーは、X のセトリ投稿の URL を送るだけで、IMDB 登録グループのセットリストを自動で公開する機能。Sanity は使わず、データはすべて Supabase の `imd.setlist*` にある。管理画面はなく、修正はチャットで AI に指示して行う。
+
+## 1. 仕組み
+
+1. 共有ボタンから `POST /api/setlist/ingest` に URL が届く（合言葉 `SETLIST_INGEST_TOKEN` 必須）。
+2. 投稿の本文と画像を取得する（react-tweet の公開埋め込み用エンドポイント。X API は使わない）。
+3. OpenAI（`SETLIST_OPENAI_MODEL`、既定 `gpt-5.4-mini`）が本文と画像からセトリ・イベント名・日時・会場・共演者を読み取る。
+4. 投稿者が `imd.external_ids`（service = `x`）に登録された公式アカウントなら公開、それ以外は保留。
+5. 開催日が書かれていなければ、TicketDive で同グループの投稿日当日か前日のイベントが 1 件だけ見つかった場合に補完する。
+6. Spotify の楽曲一覧（`imd.setlist_spotify_tracks`、7日ごとに更新）と、表記ゆれを揃えたうえで完全一致した曲だけリンクする。
+7. 毎朝 6:00 JST の Cron（`/api/setlist/process`）が、再処理待ちを処理し、最近のセトリの Spotify リンクを更新する。
+
+## 2. 環境変数（Vercel）
+
+| 変数 | 用途 |
+| --- | --- |
+| `SETLIST_INGEST_TOKEN` | 送信用の合言葉（16文字以上のランダム文字列）。新規 |
+| `SETLIST_OPENAI_MODEL` | 任意。読み取りに使うモデル |
+| `OPENAI_API_KEY` / `SPOTIFY_CLIENT_ID` / `SPOTIFY_CLIENT_SECRET` / `SUPABASE_SERVICE_ROLE_KEY` / `CRON_SECRET` | 既存のものを使う |
+
+## 3. 共有ボタンの設定
+
+### iPhone（ショートカット）
+
+1. 「ショートカット」アプリで新規ショートカットを作り、名前を「セットリーに送る」にする。
+2. 詳細設定で「共有シートに表示」をオンにし、入力の種類を「URL」と「テキスト」にする。
+3. アクション「URLの内容を取得」を追加し、次のように設定する。
+   - URL: `https://www.musicite.net/api/setlist/ingest`
+   - 方法: POST
+   - ヘッダ: `Authorization` = `Bearer <SETLIST_INGEST_TOKEN>`
+   - 本文を要求: JSON、キー `url` = 「ショートカットの入力」
+4. アクション「辞書の値を取得」でキー `message` を取り出し、「通知を表示」で表示する。
+
+X アプリで投稿の共有ボタン →「セットリーに送る」をタップすると、数十秒後に結果が通知される。
+
+### Android
+
+1. Chrome で https://www.musicite.net を開き、「ホーム画面に追加」でインストールする。
+2. https://www.musicite.net/setlist/share を一度開き、合言葉を保存する。
+3. X アプリの共有メニューから「IDOL CROSSING」を選ぶと、自動で送信される。
+
+### PC など
+
+`https://www.musicite.net/setlist/share?url=<投稿URL>` を開く。投稿が取得できないときは、本文を貼り付けて送れる。
+
+## 4. チャットでの確認・修正（AI 向け手順）
+
+Supabase（プロジェクト `supabase-buzzttara`）に SQL で接続して作業する。**テーブルを直接 update / delete しない。必ず下の関数を使う。** 関数は変更履歴（`imd.setlist_edits`）を残し、手で直した項目に印（`locked_fields`）を付けて自動処理による上書きを防ぐ。反映はページのキャッシュ更新後、1分以内。
+
+### 探す
+
+```sql
+-- 最近のセトリ
+select s.id, g.name_ja, s.event_date, s.event_name, s.venue_name
+from imd.setlists s join imd.groups g on g.id = s.group_id
+order by s.created_at desc limit 20;
+
+-- 1件の曲目
+select position, title, kind, is_encore, spotify_track_id
+from imd.setlist_songs where setlist_id = '<id>' order by position;
+
+-- 保留一覧
+select id, pending_reason, author_handle, source_url, candidate_group_id,
+       extraction->>'performer_name' as performer, error, created_at
+from imd.setlist_submissions where status = 'pending' order by created_at desc;
+```
+
+保留の理由: `unofficial_account`（IMDB のグループだが公式アカウント以外の投稿）、`group_unresolved`（IMDB 未登録、または判定不能）、`no_setlist`、`extraction_failed`、`fetch_failed`。
+
+### 直す
+
+| やりたいこと | 関数 |
+| --- | --- |
+| イベント名・開催日・開演時刻・会場・グループ・公開/非公開を変える | `select imd.setlist_update_field('<id>', 'venue_name', '渋谷WWW');`（項目: `event_name` `event_date`(YYYY-MM-DD) `start_time`(HH:MM) `venue_name` `group_id` `is_published`(true/false)。空文字でブランクに戻す） |
+| 曲目を直す（追加・削除・並べ替え・表記） | `select imd.setlist_replace_songs('<id>', '[{"title":"曲名","kind":"song","is_encore":false}, ...]'::jsonb);` 曲目全体を送り直す。`spotify_track_id` を書かなければ自動照合 |
+| 1曲の Spotify リンクを付ける・外す | `select imd.setlist_set_song_spotify('<id>', <曲順>, '<track id>');`（外すときは `null`） |
+| 共演者を直す | `select imd.setlist_replace_costars('<id>', '[{"name":"…","group_id":null}]'::jsonb);` |
+| 保留をグループに紐づけて公開 | `select imd.setlist_requeue_submission('<submission id>', '<group id>');` → 翌朝の Cron、または `/api/setlist/process` を呼ぶと公開される |
+| 保留を破棄 | `select imd.setlist_discard_submission('<submission id>');` |
+| 修正を取り消す | `select id, action, field, before, after from imd.setlist_edits where setlist_id = '<id>' order by id desc;` で履歴を見て `select imd.setlist_revert_edit(<edit id>);` |
+
+Spotify の track id は `imd.setlist_spotify_tracks`（`group_id` で絞る）から探す。

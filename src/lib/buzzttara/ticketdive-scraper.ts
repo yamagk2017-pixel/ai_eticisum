@@ -1,6 +1,6 @@
 import { createServerClient } from "@/lib/supabase/server";
 
-type ParsedEvent = {
+export type ParsedEvent = {
   eventName: string;
   eventDate: string;
   venueName: string;
@@ -58,7 +58,7 @@ function isValidVenueName(name: string): boolean {
   return !invalidPatterns.some((pattern) => pattern.test(name));
 }
 
-function parseTicketDiveHtml(html: string): ParsedEvent[] {
+export function parseTicketDiveHtml(html: string): ParsedEvent[] {
   const events: ParsedEvent[] = [];
   const cleanedHtml = html
     .replace(/<svg[^>]*>[\s\S]*?<\/svg>/gi, "")
