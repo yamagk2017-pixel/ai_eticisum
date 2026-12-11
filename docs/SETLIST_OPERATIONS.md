@@ -9,7 +9,12 @@
 1. 共有ボタンから `POST /api/setlist/ingest` に URL が届く（合言葉 `SETLIST_INGEST_TOKEN` 必須）。
 2. 投稿の本文と画像を取得する（react-tweet の公開埋め込み用エンドポイント。X API は使わない）。
 3. OpenAI（`SETLIST_OPENAI_MODEL`、既定 `gpt-5.4-mini`）が本文と画像からセトリ・イベント名・日時・会場・共演者を読み取る。
-4. 投稿者が `imd.external_ids`（service = `x`）に登録された公式アカウントなら公開、それ以外は保留。
+4. グループを次の順で決める。決まれば公開、決まらなければ保留。
+   1. チャットで指定したグループ
+   2. 投稿者が `imd.external_ids`（service = `x`）に登録された公式アカウント
+   3. 以前に覚えたメンバー・スタッフのアカウント（`imd.setlist_member_accounts`）
+   4. 運営者（合言葉）が送った投稿に限り、AI が IMDB のグループ一覧から選んだグループ（略称や表示名も手がかりにする）
+   公式以外のアカウントで公開したときは、そのアカウントを `imd.setlist_member_accounts` に覚え、次から 3 で判定する。
 5. 開催日が書かれていなければ、TicketDive で同グループの投稿日当日か前日のイベントが 1 件だけ見つかった場合に補完する。
 6. Spotify の楽曲一覧（`imd.setlist_spotify_tracks`、7日ごとに更新）と、表記ゆれを揃えたうえで完全一致した曲だけリンクする。
 7. 毎朝 6:00 JST の Cron（`/api/setlist/process`）が、再処理待ちを処理し、最近のセトリの Spotify リンクを更新する。
@@ -79,7 +84,9 @@ from imd.setlist_submissions where status = 'pending' order by created_at desc;
 | 曲目を直す（追加・削除・並べ替え・表記） | `select imd.setlist_replace_songs('<id>', '[{"title":"曲名","kind":"song","is_encore":false}, ...]'::jsonb);` 曲目全体を送り直す。`spotify_track_id` を書かなければ自動照合 |
 | 1曲の Spotify リンクを付ける・外す | `select imd.setlist_set_song_spotify('<id>', <曲順>, '<track id>');`（外すときは `null`） |
 | 共演者を直す | `select imd.setlist_replace_costars('<id>', '[{"name":"…","group_id":null}]'::jsonb);` |
-| 保留をグループに紐づけて公開 | `select imd.setlist_requeue_submission('<submission id>', '<group id>');` → 翌朝の Cron、または `/api/setlist/process` を呼ぶと公開される |
+| 保留をグループに紐づけて今すぐ公開 | `select imd.setlist_publish_pending('<submission id>', '<group id>');` 保存済みの抽出結果からその場で公開し、新しい setlist id を返す。投稿者が公式以外なら `setlist_member_accounts` に覚える。開催日が投稿に無ければブランクのまま（TicketDive 補完はしない。必要なら `setlist_update_field` で入れる）。Spotify リンクはキャッシュ済みの曲だけ即時、残りは翌朝の Cron で付く |
+| 保留を最初から処理し直す（抽出をやり直したい、取得失敗だった） | `select imd.setlist_requeue_submission('<submission id>', '<group id>');` → 翌朝の Cron、または同じ投稿を共有ボタンから送り直すと処理される |
+| メンバーのアカウントを登録・修正する | `insert into imd.setlist_member_accounts (handle, group_id, source) values (lower('<handle>'), '<group id>', 'manual') on conflict (handle) do update set group_id = excluded.group_id, source = 'manual';`（削除は `delete from imd.setlist_member_accounts where handle = lower('<handle>');`） |
 | 保留を破棄 | `select imd.setlist_discard_submission('<submission id>');` |
 | 修正を取り消す | `select id, action, field, before, after from imd.setlist_edits where setlist_id = '<id>' order by id desc;` で履歴を見て `select imd.setlist_revert_edit(<edit id>);` |
 

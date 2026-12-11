@@ -7,6 +7,8 @@ export type ExtractedSong = {
 export type SetlistExtraction = {
   is_setlist: boolean;
   performer_name: string | null;
+  /** exact name from the IMDB list given in the prompt, or null */
+  imdb_group_name: string | null;
   event_name: string | null;
   event_date: string | null;
   start_time: string | null;
@@ -35,6 +37,7 @@ const SCHEMA = {
   required: [
     "is_setlist",
     "performer_name",
+    "imdb_group_name",
     "event_name",
     "event_date",
     "start_time",
@@ -46,6 +49,7 @@ const SCHEMA = {
   properties: {
     is_setlist: { type: "boolean" },
     performer_name: nullableString,
+    imdb_group_name: nullableString,
     event_name: nullableString,
     event_date: nullableString,
     start_time: nullableString,
@@ -80,7 +84,13 @@ const SCHEMA = {
   },
 } as const;
 
-function buildPrompt(params: { text: string; postedAtJst: string | null; authorHandle: string | null }) {
+function buildPrompt(params: {
+  text: string;
+  postedAtJst: string | null;
+  authorHandle: string | null;
+  authorName: string | null;
+  groupNames: string[];
+}) {
   return [
     "あなたはアイドルのライブのセットリスト投稿を読み取るアシスタントです。",
     "以下のX投稿の本文と添付画像から、ライブのセットリストと公演情報を抽出し、指定のJSONだけを返してください。",
@@ -92,14 +102,18 @@ function buildPrompt(params: { text: string; postedAtJst: string | null; authorH
     "- SE・overture・登場曲は kind=se、MC は kind=mc、それ以外の曲でない項目は kind=other。",
     "- 「EN」「アンコール」以降の曲は is_encore=true。",
     "- costars は同じ公演に出演した他の出演者名（対バン・フェスの共演者）。セトリを披露したグループ自身は含めない。",
-    "- performer_name はこのセットリストを披露したグループ名。",
+    "- performer_name はこのセットリストを披露したグループ名（投稿の表記のまま）。",
+    "- imdb_group_name は、performer_name のグループを下の「IMDBのグループ一覧」から選んだ名前を一覧の表記どおりに入れる。略称・愛称・ハッシュタグ・投稿者の表示名（例: 「名前(グループ略称)」）も手がかりにしてよいが、確信が持てない場合や一覧にない場合は null。",
     "- セットリストが含まれない投稿なら is_setlist=false、songs は空配列。",
     "- sources には各項目を本文(text)と画像(image)のどちらから取ったかを入れる。値が null の項目は null。",
     "",
-    `投稿者: ${params.authorHandle ? `@${params.authorHandle}` : "不明"}`,
+    `投稿者: ${params.authorHandle ? `@${params.authorHandle}` : "不明"}${params.authorName ? `（表示名: ${params.authorName}）` : ""}`,
     `投稿日時(JST): ${params.postedAtJst ?? "不明"}`,
     "本文:",
     params.text || "(本文なし)",
+    "",
+    "IMDBのグループ一覧:",
+    params.groupNames.join(" / "),
   ].join("\n");
 }
 
@@ -116,6 +130,8 @@ export async function extractSetlist(params: {
   imageUrls: string[];
   postedAt: string | null;
   authorHandle: string | null;
+  authorName: string | null;
+  groupNames: string[];
 }): Promise<SetlistExtraction> {
   const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey) throw new Error("Missing OPENAI_API_KEY");
@@ -128,6 +144,8 @@ export async function extractSetlist(params: {
         text: params.text,
         postedAtJst: toJst(params.postedAt),
         authorHandle: params.authorHandle,
+        authorName: params.authorName,
+        groupNames: params.groupNames,
       }),
     },
     ...params.imageUrls.map((url) => ({

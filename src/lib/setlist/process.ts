@@ -18,6 +18,8 @@ type SubmissionRow = {
   source_url: string | null;
   source_kind: "x" | "text";
   author_handle: string | null;
+  author_name: string | null;
+  submitted_by: string | null;
   posted_at: string | null;
   raw_text: string | null;
   image_urls: string[];
@@ -85,6 +87,26 @@ async function findGroupByHandle(supabase: SupabaseClient, handle: string | null
       r.url?.replace(/\/+$/, "").toLowerCase().endsWith(`/${lower}`),
   );
   return hit?.group_id ?? null;
+}
+
+async function findGroupByMemberAccount(supabase: SupabaseClient, handle: string | null) {
+  if (!handle) return null;
+  const res = await supabase
+    .schema("imd")
+    .from("setlist_member_accounts")
+    .select("group_id")
+    .eq("handle", handle.toLowerCase())
+    .maybeSingle();
+  return (res.data?.group_id as string | undefined) ?? null;
+}
+
+/** Remembers a non-official account so its next post is matched at once. Manual entries win. */
+async function rememberMemberAccount(supabase: SupabaseClient, handle: string | null, groupId: string) {
+  if (!handle) return;
+  await supabase
+    .schema("imd")
+    .from("setlist_member_accounts")
+    .upsert({ handle: handle.toLowerCase(), group_id: groupId, source: "learned" }, { onConflict: "handle", ignoreDuplicates: true });
 }
 
 async function setPending(supabase: SupabaseClient, id: string, reason: PendingReason, extra: Record<string, unknown> = {}) {
@@ -158,6 +180,7 @@ export async function processSubmission(submissionId: string): Promise<ProcessRe
     try {
       const post = await fetchXPost(sub.tweet_id, sub.source_url);
       sub.author_handle = post.authorHandle ?? sub.author_handle;
+      sub.author_name = post.authorName;
       sub.posted_at = post.postedAt;
       sub.image_urls = post.imageUrls;
       if (!sub.raw_text || sub.raw_text.length < post.text.length) sub.raw_text = post.text;
@@ -166,6 +189,7 @@ export async function processSubmission(submissionId: string): Promise<ProcessRe
         .from("setlist_submissions")
         .update({
           author_handle: sub.author_handle,
+          author_name: sub.author_name,
           posted_at: sub.posted_at,
           image_urls: sub.image_urls,
           raw_text: sub.raw_text,
@@ -181,6 +205,8 @@ export async function processSubmission(submissionId: string): Promise<ProcessRe
     }
   }
 
+  const groups = await loadGroups(supabase);
+
   // 2. AI extraction (kept on the submission so a requeue does not pay twice).
   let extraction = sub.extraction;
   if (!extraction) {
@@ -190,6 +216,8 @@ export async function processSubmission(submissionId: string): Promise<ProcessRe
         imageUrls: sub.image_urls,
         postedAt: sub.posted_at,
         authorHandle: sub.author_handle,
+        authorName: sub.author_name,
+        groupNames: groups.map((g) => g.name_ja).filter((n): n is string => !!n),
       });
       await supabase.schema("imd").from("setlist_submissions").update({ extraction }).eq("id", sub.id);
     } catch (error) {
@@ -204,21 +232,35 @@ export async function processSubmission(submissionId: string): Promise<ProcessRe
     return { submissionId: sub.id, status: "pending", pendingReason: "no_setlist" };
   }
 
-  // 3. Which IMDB group? Only the group's registered X account (or a hand-picked group) publishes.
-  const groups = await loadGroups(supabase);
+  // 3. Which IMDB group?
+  //    a) a group picked by hand, b) the group's registered official X account,
+  //    c) a member/staff account learned before, d) for posts the operator sent,
+  //    the group the AI picked from the IMDB list (or an exact name match).
   const byNorm = new Map<string, GroupRow>();
+  const byExactName = new Map<string, GroupRow>();
   for (const g of groups) {
     const key = normalizeName(g.name_ja);
     if (key && !byNorm.has(key)) byNorm.set(key, g);
+    if (g.name_ja) byExactName.set(g.name_ja, g);
   }
+  const aiGroup =
+    (extraction.imdb_group_name ? byExactName.get(extraction.imdb_group_name) : undefined) ??
+    byNorm.get(normalizeName(extraction.imdb_group_name)) ??
+    byNorm.get(normalizeName(extraction.performer_name)) ??
+    null;
 
-  const groupId = sub.forced_group_id ?? (await findGroupByHandle(supabase, sub.author_handle));
+  const officialGroupId = await findGroupByHandle(supabase, sub.author_handle);
+  const memberGroupId = officialGroupId ? null : await findGroupByMemberAccount(supabase, sub.author_handle);
+  const trustedSender = sub.submitted_by === "owner";
+  const groupId =
+    sub.forced_group_id ?? officialGroupId ?? memberGroupId ?? (trustedSender && aiGroup ? aiGroup.id : null);
+
   if (!groupId) {
-    const candidate = byNorm.get(normalizeName(extraction.performer_name));
-    const reason: PendingReason = candidate ? "unofficial_account" : "group_unresolved";
-    await setPending(supabase, sub.id, reason, { candidate_group_id: candidate?.id ?? null });
+    const reason: PendingReason = aiGroup ? "unofficial_account" : "group_unresolved";
+    await setPending(supabase, sub.id, reason, { candidate_group_id: aiGroup?.id ?? null });
     return { submissionId: sub.id, status: "pending", pendingReason: reason };
   }
+  if (!officialGroupId) await rememberMemberAccount(supabase, sub.author_handle, groupId);
   const group = groups.find((g) => g.id === groupId) ?? null;
 
   // 4. Create or update the setlist, never touching hand-fixed fields.
