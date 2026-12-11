@@ -102,8 +102,8 @@ export default async function SetlistDetailPage({ params }: PageProps) {
       </nav>
 
       <header className="mb-8">
-        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4 lg:gap-6">
-          <div className="min-w-0 space-y-2">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 lg:gap-x-6">
+          <div className="col-start-1 row-start-1 min-w-0 space-y-2">
             <p className="text-xs font-semibold uppercase tracking-[0.3em] text-[var(--ui-link)]">SETLIST</p>
             {group?.name_ja ? (
               <p className="font-mincho-jp text-lg leading-snug text-[var(--ui-text-muted)] sm:text-xl">
@@ -126,30 +126,30 @@ export default async function SetlistDetailPage({ params }: PageProps) {
               alt={group?.name_ja ? `${group.name_ja}の画像` : ""}
               width={185}
               height={185}
-              className="h-[88px] w-[88px] rounded-xl object-cover sm:h-[110px] sm:w-[110px] lg:h-[185px] lg:w-[185px]"
+              className="col-start-2 row-start-1 h-[88px] w-[88px] rounded-xl object-cover sm:row-span-2 sm:h-[110px] sm:w-[110px] lg:h-[185px] lg:w-[185px]"
               unoptimized
             />
           ) : null}
+          {dateText || item.venue_name || item.costars.length > 0 ? (
+            <div className="col-span-2 row-start-2 space-y-1 pt-3 text-sm sm:col-span-1 sm:col-start-1">
+              {dateText ? <p>{dateText}</p> : null}
+              {item.venue_name ? <p className="break-words">{item.venue_name}</p> : null}
+              {item.costars.length > 0 ? (
+                <p className="flex flex-wrap gap-x-3 gap-y-1">
+                  {item.costars.map((c) =>
+                    c.group?.slug ? (
+                      <Link key={c.position} href={`/setlist/group/${c.group.slug}`} className="text-[var(--ui-link)] hover:underline">
+                        {c.name}
+                      </Link>
+                    ) : (
+                      <span key={c.position}>{c.name}</span>
+                    ),
+                  )}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
         </div>
-        {dateText || item.venue_name || item.costars.length > 0 ? (
-          <div className="space-y-1 pt-4 text-sm">
-            {dateText ? <p>{dateText}</p> : null}
-            {item.venue_name ? <p className="break-words">{item.venue_name}</p> : null}
-            {item.costars.length > 0 ? (
-              <p className="flex flex-wrap gap-x-3 gap-y-1">
-                {item.costars.map((c) =>
-                  c.group?.slug ? (
-                    <Link key={c.position} href={`/setlist/group/${c.group.slug}`} className="text-[var(--ui-link)] hover:underline">
-                      {c.name}
-                    </Link>
-                  ) : (
-                    <span key={c.position}>{c.name}</span>
-                  ),
-                )}
-              </p>
-            ) : null}
-          </div>
-        ) : null}
         <div className="nandatte-profile-divider mt-4 h-px w-full bg-zinc-300" />
       </header>
 
