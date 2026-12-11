@@ -34,10 +34,10 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 function Row({ label, value }: { label: string; value: React.ReactNode }) {
   return (
-    <div className="flex gap-4 py-2.5 text-sm">
-      <dt className="w-20 shrink-0 text-[var(--ui-text-subtle)]">{label}</dt>
-      <dd className="min-w-0 flex-1">{value || <span className="text-[var(--ui-text-subtle)]">—</span>}</dd>
-    </div>
+    <>
+      <dt className="font-semibold text-[var(--ui-text-subtle)]">{label}</dt>
+      <dd className="min-w-0 break-words">{value || <span className="text-[var(--ui-text-subtle)]">—</span>}</dd>
+    </>
   );
 }
 
@@ -109,35 +109,44 @@ export default async function SetlistDetailPage({ params }: PageProps) {
         ) : null}
       </nav>
 
-      <div className={groupPanels.length > 0 ? "lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-8" : ""}>
-        <article className="flex min-w-0 flex-col gap-8">
-          <header className="flex items-start justify-between gap-4">
-            <div className="flex min-w-0 flex-col gap-2">
-              <p className="text-xs font-semibold uppercase tracking-[0.3em] text-[var(--ui-link)]">SETLIST</p>
-              <h1 className="text-2xl font-bold sm:text-3xl">
-                {groupHref ? (
-                  <Link href={groupHref} className="hover:underline">
-                    {group?.name_ja}
-                  </Link>
-                ) : (
-                  group?.name_ja
-                )}
-              </h1>
-              {item.event_name ? <p className="text-base text-[var(--ui-text-muted)]">{item.event_name}</p> : null}
+      <header className="mb-8">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4 lg:gap-6">
+          <div className="min-w-0 space-y-2">
+            <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-[var(--ui-text-subtle)]">
+              <span className="font-semibold uppercase tracking-[0.3em] text-[var(--ui-link)]">SETLIST</span>
+              {formatEventDate(item.event_date) ? <span>{formatEventDate(item.event_date)}</span> : null}
+              {item.venue_name ? <span>{item.venue_name}</span> : null}
             </div>
-            {imageUrl ? (
-              <Image
-                src={imageUrl}
-                alt={group?.name_ja ? `${group.name_ja}の画像` : ""}
-                width={120}
-                height={120}
-                className="h-20 w-20 shrink-0 rounded-xl object-cover sm:h-[120px] sm:w-[120px]"
-                unoptimized
-              />
+            <h1 className="font-mincho-jp text-3xl font-normal leading-tight tracking-tight sm:text-5xl lg:text-6xl">
+              {groupHref ? (
+                <Link href={groupHref} className="hover:underline">
+                  {group?.name_ja}
+                </Link>
+              ) : (
+                group?.name_ja
+              )}
+            </h1>
+            {item.event_name ? (
+              <p className="font-mincho-jp text-lg leading-snug text-[var(--ui-text-muted)] sm:text-xl">{item.event_name}</p>
             ) : null}
-          </header>
+          </div>
+          {imageUrl ? (
+            <Image
+              src={imageUrl}
+              alt={group?.name_ja ? `${group.name_ja}の画像` : ""}
+              width={185}
+              height={185}
+              className="h-[88px] w-[88px] rounded-xl object-cover sm:h-[110px] sm:w-[110px] lg:h-[185px] lg:w-[185px]"
+              unoptimized
+            />
+          ) : null}
+        </div>
+        <div className="nandatte-profile-divider mt-4 h-px w-full bg-zinc-300" />
+      </header>
 
-          <dl className="divide-y divide-[var(--ui-border)]">
+      <div className={groupPanels.length > 0 ? "lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-8" : ""}>
+        <article className="flex min-w-0 flex-col gap-10">
+          <dl className="grid gap-x-4 gap-y-3 text-sm grid-cols-[88px_minmax(0,1fr)] sm:grid-cols-[150px_minmax(0,1fr)]">
             <Row label="イベント" value={item.event_name} />
             <Row label="開催日時" value={formatEventDate(item.event_date, item.start_time)} />
             <Row label="会場" value={item.venue_name} />
@@ -162,8 +171,8 @@ export default async function SetlistDetailPage({ params }: PageProps) {
             />
           </dl>
 
-          <section className="flex flex-col gap-2">
-            <h2 className="text-lg font-semibold">セットリスト</h2>
+          <section className="flex flex-col gap-3">
+            <h2 className="font-mincho-jp text-xl font-medium leading-tight sm:text-2xl">セットリスト</h2>
             <ol className="divide-y divide-[var(--ui-border)]">
               {main.map(({ song, number }) => (
                 <SongLine key={song.position} song={song} number={number} />
@@ -179,8 +188,8 @@ export default async function SetlistDetailPage({ params }: PageProps) {
           </section>
 
           {item.source_url ? (
-            <section className="flex flex-col gap-2">
-              <h2 className="text-sm font-semibold text-[var(--ui-text-muted)]">出典</h2>
+            <section className="flex flex-col gap-3">
+              <h2 className="font-mincho-jp text-xl font-medium leading-tight sm:text-2xl">出典</h2>
               <a
                 href={item.source_url}
                 target="_blank"
