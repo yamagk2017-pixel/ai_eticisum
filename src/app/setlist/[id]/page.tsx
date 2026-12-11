@@ -32,15 +32,6 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   };
 }
 
-function Row({ label, value }: { label: string; value: React.ReactNode }) {
-  return (
-    <>
-      <dt className="font-semibold text-[var(--ui-text-subtle)]">{label}</dt>
-      <dd className="min-w-0 break-words">{value || <span className="text-[var(--ui-text-subtle)]">—</span>}</dd>
-    </>
-  );
-}
-
 function SongLine({ song, number }: { song: SetlistSong; number: number | null }) {
   const label = song.kind === "se" ? "SE" : song.kind === "mc" ? "MC" : number !== null ? String(number).padStart(2, "0") : "";
   return (
@@ -78,6 +69,7 @@ export default async function SetlistDetailPage({ params }: PageProps) {
     : [];
   const groupHref = group?.slug ? `/setlist/group/${group.slug}` : null;
   const imageUrl = group?.artist_image_url?.trim() || null;
+  const dateText = formatEventDate(item.event_date, item.start_time);
 
   return (
     <main className="mx-auto w-full max-w-6xl px-6 pb-16 pt-10 sm:px-12">
@@ -110,25 +102,23 @@ export default async function SetlistDetailPage({ params }: PageProps) {
       </nav>
 
       <header className="mb-8">
-        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4 lg:gap-6">
-          <div className="min-w-0 space-y-2">
-            <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-[var(--ui-text-subtle)]">
-              <span className="font-semibold uppercase tracking-[0.3em] text-[var(--ui-link)]">SETLIST</span>
-              {formatEventDate(item.event_date) ? <span>{formatEventDate(item.event_date)}</span> : null}
-              {item.venue_name ? <span>{item.venue_name}</span> : null}
-            </div>
-            <h1 className="font-mincho-jp text-3xl font-normal leading-tight tracking-tight sm:text-5xl lg:text-6xl">
-              {groupHref ? (
-                <Link href={groupHref} className="hover:underline">
-                  {group?.name_ja}
-                </Link>
-              ) : (
-                group?.name_ja
-              )}
-            </h1>
-            {item.event_name ? (
-              <p className="font-mincho-jp text-lg leading-snug text-[var(--ui-text-muted)] sm:text-xl">{item.event_name}</p>
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 lg:gap-x-6">
+          <div className="col-start-1 row-start-1 min-w-0 space-y-2">
+            <p className="text-xs font-semibold uppercase tracking-[0.3em] text-[var(--ui-link)]">SETLIST</p>
+            {group?.name_ja ? (
+              <p className="font-mincho-jp text-lg leading-snug text-[var(--ui-text-muted)] sm:text-xl">
+                {groupHref ? (
+                  <Link href={groupHref} className="hover:underline">
+                    {group.name_ja}
+                  </Link>
+                ) : (
+                  group.name_ja
+                )}
+              </p>
             ) : null}
+            <h1 className="font-mincho-jp text-3xl font-normal leading-tight tracking-tight sm:text-5xl lg:text-6xl">
+              {item.event_name ?? "セットリスト"}
+            </h1>
           </div>
           {imageUrl ? (
             <Image
@@ -136,9 +126,28 @@ export default async function SetlistDetailPage({ params }: PageProps) {
               alt={group?.name_ja ? `${group.name_ja}の画像` : ""}
               width={185}
               height={185}
-              className="h-[88px] w-[88px] rounded-xl object-cover sm:h-[110px] sm:w-[110px] lg:h-[185px] lg:w-[185px]"
+              className="col-start-2 row-start-1 h-[88px] w-[88px] rounded-xl object-cover sm:row-span-2 sm:h-[110px] sm:w-[110px] lg:h-[185px] lg:w-[185px]"
               unoptimized
             />
+          ) : null}
+          {dateText || item.venue_name || item.costars.length > 0 ? (
+            <div className="col-span-2 row-start-2 space-y-1 pt-3 text-sm sm:col-span-1 sm:col-start-1">
+              {dateText ? <p>{dateText}</p> : null}
+              {item.venue_name ? <p className="break-words">{item.venue_name}</p> : null}
+              {item.costars.length > 0 ? (
+                <p className="flex flex-wrap gap-x-3 gap-y-1">
+                  {item.costars.map((c) =>
+                    c.group?.slug ? (
+                      <Link key={c.position} href={`/setlist/group/${c.group.slug}`} className="text-[var(--ui-link)] hover:underline">
+                        {c.name}
+                      </Link>
+                    ) : (
+                      <span key={c.position}>{c.name}</span>
+                    ),
+                  )}
+                </p>
+              ) : null}
+            </div>
           ) : null}
         </div>
         <div className="nandatte-profile-divider mt-4 h-px w-full bg-zinc-300" />
@@ -146,31 +155,6 @@ export default async function SetlistDetailPage({ params }: PageProps) {
 
       <div className={groupPanels.length > 0 ? "lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-8" : ""}>
         <article className="flex min-w-0 flex-col gap-10">
-          <dl className="grid gap-x-4 gap-y-3 text-sm grid-cols-[88px_minmax(0,1fr)] sm:grid-cols-[150px_minmax(0,1fr)]">
-            <Row label="イベント" value={item.event_name} />
-            <Row label="開催日時" value={formatEventDate(item.event_date, item.start_time)} />
-            <Row label="会場" value={item.venue_name} />
-            <Row label="グループ" value={group?.name_ja} />
-            <Row
-              label="共演者"
-              value={
-                item.costars.length > 0 ? (
-                  <span className="flex flex-wrap gap-x-3 gap-y-1">
-                    {item.costars.map((c) =>
-                      c.group?.slug ? (
-                        <Link key={c.position} href={`/setlist/group/${c.group.slug}`} className="text-[var(--ui-link)] hover:underline">
-                          {c.name}
-                        </Link>
-                      ) : (
-                        <span key={c.position}>{c.name}</span>
-                      ),
-                    )}
-                  </span>
-                ) : null
-              }
-            />
-          </dl>
-
           <section className="flex flex-col gap-3">
             <h2 className="font-mincho-jp text-xl font-medium leading-tight sm:text-2xl">セットリスト</h2>
             <ol className="divide-y divide-[var(--ui-border)]">
