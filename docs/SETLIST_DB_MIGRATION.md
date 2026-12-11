@@ -9,7 +9,9 @@
 | 2026-12-11 20:49 | `setlist_mvp_tables`（20261211114937） | テーブル6つ、インデックス、RLS とポリシー、権限、`setlist_normalize_title` |
 | 2026-12-11 20:50 | `setlist_mvp_functions`（20261211115017） | 照合関数と修正用の関数8つ、実行権限 |
 
-リポジトリのファイル1本を、本番では2回に分けて適用した。中身はファイルと同じ（コメントのみ省略）。そのため、Supabase 側の履歴名とリポジトリのファイル名は一致しない。新しい環境に作るときは、ファイル1本を適用すればよい。
+| 2026-12-11 | `setlist_member_accounts`（適用後に記入） | `imd.setlist_member_accounts` の追加、`setlist_submissions.author_name` の追加（`20261211123000_setlist_member_accounts.sql`） |
+
+最初のファイル（`20261211120000_setlist_mvp.sql`）は、本番では2回に分けて適用した。中身はファイルと同じ（コメントのみ省略）。そのため、Supabase 側の履歴名とリポジトリのファイル名は一致しない。新しい環境に作るときは、ファイル1本を適用すればよい。
 
 ## 2. テーブル
 
@@ -54,6 +56,10 @@
 
 `group_id`、`track_id`、`name`、`normalized_name`（`setlist_normalize_title(name)` から自動生成）、`album_release_date`、`fetched_at`。7日ごとに取り直す。
 
+### `imd.setlist_member_accounts`：公式以外でセトリを投稿するアカウント
+
+`handle`（小文字）、`group_id`、`source`（`learned` = 公開時に自動で記録、`manual` = チャットで登録）、`created_at`。メンバーやスタッフの個人アカウントからの投稿を、次から自動でグループに紐づけるために使う。
+
 ### `imd.setlist_edits`：変更履歴
 
 `setlist_id` または `submission_id`、`action`、`field`、`before`、`after`、`actor`、`created_at`。`setlist_revert_edit` はこの `before` に戻す。
@@ -92,6 +98,7 @@ drop function if exists
   imd.setlist_match_spotify(uuid);
 
 drop table if exists
+  imd.setlist_member_accounts,
   imd.setlist_edits,
   imd.setlist_spotify_tracks,
   imd.setlist_costars,

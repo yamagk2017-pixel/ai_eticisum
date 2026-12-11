@@ -4,6 +4,7 @@ export type XPost = {
   tweetId: string;
   url: string;
   authorHandle: string | null;
+  authorName: string | null;
   postedAt: string | null;
   text: string;
   imageUrls: string[];
@@ -24,7 +25,7 @@ type TweetLike = {
   id_str?: string;
   text?: string;
   created_at?: string;
-  user?: { screen_name?: string };
+  user?: { screen_name?: string; name?: string };
   note_tweet?: unknown;
   mediaDetails?: MediaLike[];
   photos?: Array<{ url?: string }>;
@@ -58,6 +59,7 @@ export async function fetchXPost(tweetId: string, url: string): Promise<XPost> {
     tweetId,
     url,
     authorHandle: tweet.user?.screen_name ?? null,
+    authorName: tweet.user?.name ?? null,
     postedAt: tweet.created_at ?? null,
     text: `${tweet.text ?? ""}${quotedText}`,
     imageUrls: images.slice(0, 6),
