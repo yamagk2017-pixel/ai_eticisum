@@ -8,7 +8,7 @@
 
 1. 共有ボタンから `POST /api/setlist/ingest` に URL が届く（合言葉 `SETLIST_INGEST_TOKEN` 必須）。
 2. 投稿の本文と画像を取得する（react-tweet の公開埋め込み用エンドポイント。X API は使わない）。
-3. サイトは受け付けた投稿を「読み取り待ち」（`status = 'queued'`、`extraction` が空）として保存するだけ。運営者の Mac の Claude Code に「セトリ処理して」と頼むと、スキル `.claude/skills/setlist-process/SKILL.md` に沿って本文と画像からセトリ・イベント名・日時・会場・共演者を読み取る。本文や画像に曲目が無く、本文のリンク先が Spotify のプレイリストなら、その曲順をセトリとして使う（埋め込みページから読むので API キーは不要。アンコールの区切りや SE・MC は本文・画像に書かれている場合だけ反映）。昼の部・夜の部など1投稿に複数公演があれば公演ごとに別のセトリにし、イベント名の後ろに「（昼の部）」のように付ける（`setlists.part_index` で区別）。生誕コラボやソロコーナーなど公演内のステージは、その公演のセトリに含める（他の出演者だけのセトリは載せない）。昼夜公演や特別企画のような変則的な投稿は、AI の読み取りが完全でない前提で、公開後にチャットから直す。読み取った結果は `imd.setlist_save_extraction` で保存・公開する（以下 4〜6 の判定はスキルの手順と関数が行う）。環境変数 `SETLIST_AI_EXTRACTION=openai` を Vercel に設定したときだけ、以前のように OpenAI（`SETLIST_OPENAI_MODEL`、既定 `gpt-5.4-mini`）がその場で読み取る。
+3. サイトは受け付けた投稿を「読み取り待ち」（`status = 'queued'`、`extraction` が空）として保存するだけ。運営者の Mac の Claude Code に「セトリ処理して」と頼むと、スキル `.claude/skills/setlist-process/SKILL.md` に沿って本文と画像からセトリ・イベント名・日時・会場・共演者を読み取る。本文や画像に曲目が無く、本文のリンク先が Spotify のプレイリストなら、その曲順をセトリとして使う（埋め込みページから読むので API キーは不要。アンコールの区切りや SE・MC は本文・画像に書かれている場合だけ反映）。昼の部・夜の部など1投稿に複数公演があれば公演ごとに別のセトリにし、イベント名の後ろに「（昼の部）」のように付ける（`setlists.part_index` で区別）。フェスなどで同じイベントに複数回出演したとき（「ライブ①」「ライブ②」など）は、1ページの中を「1回目のライブ」「2回目のライブ」の見出し（セクション。各回の時刻・ステージ付き）で分ける（`setlists.sections` と `setlist_songs.section`。別の投稿で届いた2回目は `setlist_add_section` で既存のページに足す）。生誕コラボやソロコーナーなど公演内のステージは、その公演のセトリに含める（他の出演者だけのセトリは載せない）。昼夜公演や特別企画のような変則的な投稿は、AI の読み取りが完全でない前提で、公開後にチャットから直す。読み取った結果は `imd.setlist_save_extraction` で保存・公開する（以下 4〜6 の判定はスキルの手順と関数が行う）。環境変数 `SETLIST_AI_EXTRACTION=openai` を Vercel に設定したときだけ、以前のように OpenAI（`SETLIST_OPENAI_MODEL`、既定 `gpt-5.4-mini`）がその場で読み取る。
 4. グループを次の順で決める。決まれば公開、決まらなければ保留。
    1. チャットで指定したグループ
    2. 投稿者が `imd.external_ids`（service = `x`）に登録された公式アカウント
@@ -65,8 +65,8 @@ select s.id, g.name_ja, s.event_date, s.event_name, s.venue_name
 from imd.setlists s join imd.groups g on g.id = s.group_id
 order by s.created_at desc limit 20;
 
--- 1件の曲目
-select position, title, kind, is_encore, spotify_track_id
+-- 1件の曲目（section は出番。setlists.sections の何番目か）
+select position, section, title, kind, is_encore, spotify_track_id
 from imd.setlist_songs where setlist_id = '<id>' order by position;
 
 -- 保留一覧
@@ -82,7 +82,9 @@ from imd.setlist_submissions where status = 'pending' order by created_at desc;
 | やりたいこと | 関数 |
 | --- | --- |
 | イベント名・開催日・開演時刻・会場・グループ・公開/非公開を変える | `select imd.setlist_update_field('<id>', 'venue_name', '渋谷WWW');`（項目: `event_name` `event_date`(YYYY-MM-DD) `start_time`(HH:MM) `venue_name` `group_id` `is_published`(true/false)。空文字でブランクに戻す） |
-| 曲目を直す（追加・削除・並べ替え・表記） | `select imd.setlist_replace_songs('<id>', '[{"title":"曲名","kind":"song","is_encore":false}, ...]'::jsonb);` 曲目全体を送り直す。`spotify_track_id` を書かなければ自動照合 |
+| 曲目を直す（追加・削除・並べ替え・表記） | `select imd.setlist_replace_songs('<id>', '[{"title":"曲名","kind":"song","is_encore":false}, ...]'::jsonb);` 曲目全体を送り直す。`spotify_track_id` を書かなければ自動照合。出番に分けたセトリでは各曲に `"section"`（0から）を付ける（無いと全曲 1回目に入る。分け方ごと直すなら `setlist_replace_sections`） |
+| 1ページの中を「1回目のライブ」「2回目のライブ」に分ける・見出しや時刻・ステージを直す | `select imd.setlist_replace_sections('<id>', '[{"label":null,"start_time":"10:00","venue_name":"…","songs":[{"title":"曲名","kind":"song","is_encore":false}, ...]}, {"label":null,"start_time":"15:20","venue_name":"…","songs":[...]}]'::jsonb);` 出番ごとに曲目ごと送り直す。`label` が null なら「N回目のライブ」と表示し、曲番号は出番ごとに 01 から。`null` を送ると見出しを外して1つの曲目に戻す。分けたらページ上部の開演時刻は `setlist_update_field(..., 'start_time', '')` で空にする（各出番の時刻を出すため）。会場も空にすると、各出番のステージ名を並べて表示する |
+| 別のセトリ（別ページ）の曲目を、出番として足す | `select imd.setlist_add_section('<残す setlist id>', '{"label":null,"start_time":"15:20","venue_name":"…","songs":[...]}'::jsonb);` のあと、足した側を `setlist_update_field('<もう一方>', 'is_published', 'false')` で非公開にする（削除しない） |
 | 1曲の Spotify リンクを付ける・外す | `select imd.setlist_set_song_spotify('<id>', <曲順>, '<track id>');`（外すときは `null`） |
 | 共演者を直す | `select imd.setlist_replace_costars('<id>', '[{"name":"…","group_id":null}]'::jsonb);` |
 | 保留をグループに紐づけて今すぐ公開 | `select imd.setlist_publish_pending('<submission id>', '<group id>');` 保存済みの抽出結果からその場で公開し、新しい setlist id を返す。投稿者が公式以外なら `setlist_member_accounts` に覚える。開催日が投稿に無ければブランクのまま（TicketDive 補完はしない。必要なら `setlist_update_field` で入れる）。Spotify リンクはキャッシュ済みの曲だけ即時、残りは翌朝の Cron で付く |

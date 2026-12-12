@@ -6,7 +6,12 @@ export type SetlistSong = {
   kind: "song" | "se" | "mc" | "other";
   is_encore: boolean;
   spotify_track_id: string | null;
+  /** 0-based index into SetlistDetail.sections (0 when the setlist has no sections). */
+  section: number;
 };
+
+/** One stage of the group within the event (e.g. 1回目のライブ / 2回目のライブ). */
+export type SetlistSection = { label: string | null; start_time: string | null; venue_name: string | null };
 
 export type SetlistCostar = { position: number; name: string; group_id: string | null };
 
@@ -26,6 +31,8 @@ export type SetlistSummary = {
 export type SetlistDetail = SetlistSummary & {
   source_url: string | null;
   source_tweet_id: string | null;
+  /** null = one setlist without stage headings. */
+  sections: SetlistSection[] | null;
   songs: SetlistSong[];
   costars: Array<SetlistCostar & { group: SetlistGroup | null }>;
 };
@@ -79,8 +86,8 @@ export async function getSetlist(id: string): Promise<SetlistDetail | null> {
     .schema("imd")
     .from("setlists")
     .select(
-      `${SUMMARY_SELECT},source_url,source_tweet_id,` +
-        "song_rows:setlist_songs(position,title,kind,is_encore,spotify_track_id)," +
+      `${SUMMARY_SELECT},source_url,source_tweet_id,sections,` +
+        "song_rows:setlist_songs(position,title,kind,is_encore,spotify_track_id,section)," +
         "costar_rows:setlist_costars(position,name,group_id,group:groups(id,name_ja,slug))",
     )
     .eq("id", id)
@@ -91,6 +98,7 @@ export async function getSetlist(id: string): Promise<SetlistDetail | null> {
   const row = res.data as unknown as RawSummary & {
     source_url: string | null;
     source_tweet_id: string | null;
+    sections: SetlistSection[] | null;
     song_rows: SetlistSong[] | null;
     costar_rows: Array<SetlistCostar & { group: SetlistGroup | SetlistGroup[] | null }> | null;
   };
@@ -98,6 +106,7 @@ export async function getSetlist(id: string): Promise<SetlistDetail | null> {
     ...toSummary(row),
     source_url: row.source_url,
     source_tweet_id: row.source_tweet_id,
+    sections: Array.isArray(row.sections) && row.sections.length > 0 ? row.sections : null,
     songs: [...(row.song_rows ?? [])].sort((a, b) => a.position - b.position),
     costars: [...(row.costar_rows ?? [])]
       .sort((a, b) => a.position - b.position)

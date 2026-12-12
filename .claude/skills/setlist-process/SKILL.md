@@ -104,6 +104,20 @@ PY
 - 曲名は書かれている表記をそのまま写す。補正・翻訳・推測をしない。「M1.」などの番号は除く。
 - SE・overture・登場曲は `kind: "se"`、MC は `"mc"`、曲でないその他は `"other"`。「EN」「アンコール」以降は `is_encore: true`。
 - 1日に昼の部・夜の部、1部・2部などがあり別々のセットリストなら、`performances` を公演ごとに分け、`label` に投稿の表記を入れる。
+- **同じイベントの中でグループが複数回ステージに立った**とき（フェスの「ライブ①」「ライブ②」、メインステージとサブステージ、時間を空けた2回目の出番など）は、公演を分けずに **1つの `performances` の中を `sections` に分ける**。1ページの中に「1回目のライブ」「2回目のライブ」の見出しで並ぶ。
+  ```json
+  "performances": [{
+    "label": null, "start_time": null,
+    "sections": [
+      { "label": null, "start_time": "10:00", "venue_name": "代々木公園イベント広場 特設ステージ", "songs": [ … ] },
+      { "label": null, "start_time": "15:20", "venue_name": "代々木公園野外ステージ", "songs": [ … ] }
+    ]
+  }]
+  ```
+  - `sections` を使うときは `songs` を書かない（各 section の `songs` に入れる）。曲番号は section ごとに 01 から振られる。
+  - section の `label` は通常 null（ページでは「1回目のライブ」「2回目のライブ」と出る）。「特典会ステージ」のように出番に固有の名前があるときだけ入れる。「①」「ライブ②」のような番号だけの表記は入れない。
+  - section ごとの時刻・ステージ（会場）は section の `start_time` / `venue_name` に入れる。トップの `venue_name` は全ステージ共通の会場（例: 「代々木公園」と明記されている）があるときだけ。無ければ null（ページでは各ステージ名を並べて表示する）。performance の `start_time` は null にする。
+  - 見分け方: 別料金・入れ替え制の「昼の部」「夜の部」「1部」「2部」は別公演（`performances` を分ける。別ページ）。1つのイベント（フェス・対バン）の中での出番の繰り返しは `sections`（同じページ）。迷ったら `sections` にして報告する。
 - 生誕コラボ・ソロコーナー・特別ユニットなど、グループの公演の中で行われたステージは、その公演の `songs` に披露順で含める。どの公演か判断できなければ、画像や本文の並び順で直前の公演に入れる。他の出演者だけのセトリは含めない。
 - `costars` は同じ公演の他の出演者（対バン・フェス）。グループ自身は含めない。
 - セトリが無い投稿（告知など）は保存せず、`no_setlist` で保留にする。
@@ -145,6 +159,24 @@ select event_name, event_date, venue_name, event_url from public.events
 
 ### 6. 登録する
 
+**同じイベントの別の出番が、別の投稿で届いたとき**（「ライブ①」のセトリが公開済みで、あとから「ライブ②」の投稿が来たなど）は、新しいページを作らず既存のセトリに出番を足す。同じグループ・同じ開催日のセトリを探し、イベント名が同じ（「（ライブ①）」などの番号を除いて一致する）ものがあれば使う:
+
+```sql
+select id, event_name, start_time, venue_name, sections from imd.setlists
+ where group_id = '<group id>' and event_date = '<開催日>' and is_published
+ order by created_at;
+```
+
+```sql
+select imd.setlist_add_section('<既存の setlist id>',
+  $json$ { "label": null, "start_time": "15:20", "venue_name": "…", "songs": [ … ] } $json$::jsonb,
+  '<submission id>', $json$<手順3の JSON>$json$::jsonb);
+```
+
+既存のセトリに見出しが無ければ、元の曲目が「1回目のライブ」（元の開演時刻・会場もそちらへ移る）、足した分が「2回目のライブ」になる。曲目は手で直した扱い（自動で上書きされない）になる。足した出番は、時刻順になるよう `setlist_replace_sections` で並べ替えてよい（`docs/SETLIST_OPERATIONS.md`）。どれに足すか確信が持てなければ、通常どおり新しく公開し、「同じイベントの別の出番かもしれない」と報告する。
+
+それ以外は、通常どおり公開する。
+
 公開する（公演ごとにセトリができ、手で直した項目は上書きされない。Spotify リンクはキャッシュ済みの曲だけ即時、残りは毎朝 6:00 の定期処理で付く）:
 
 ```sql
@@ -162,7 +194,7 @@ select imd.setlist_hold_submission('<submission id>', '<理由>', '<運営者向
 
 1件ずつ、結果を短く報告する。
 
-- 公開: グループ名、イベント名、公演数、曲数、URL `https://www.musicite.net/setlist/<setlist id>`（公演が複数なら `select id, event_name from imd.setlists where submission_id = '<id>' order by part_index;` で全部）
+- 公開: グループ名、イベント名、公演数（ステージを分けたなら出番の数）、曲数、URL `https://www.musicite.net/setlist/<setlist id>`（公演が複数なら `select id, event_name from imd.setlists where submission_id = '<id>' order by part_index;` で全部）
 - 保留: 理由と、運営者が判断すべきこと（例: 「IMDB に該当グループが無い」「昼夜の区切りが不明」）
 
 読み取りに自信が無い箇所（かすれた曲名、区切りが曖昧など）があれば、公開したうえでその点を報告する（後でチャットから直せる。直し方は `docs/SETLIST_OPERATIONS.md`）。
