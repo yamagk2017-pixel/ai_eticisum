@@ -13,7 +13,7 @@
 | 2026-12-11 22:16 | `setlist_performances`（20261211131618） | `setlists.part_index` の追加、`setlist_publish_pending` の複数公演対応、`setlist_reextract_submission` の追加（`20261211140000_setlist_performances.sql`） |
 | 2026-12-11 22:31 | `setlist_claude_reader`（20261211133135） | Claude Code での読み取り用に `setlist_save_extraction` と `setlist_hold_submission` を追加（`20261211150000_setlist_claude_reader.sql`） |
 | 2026-12-11 23:48 | `setlist_match_newest_release` | `setlist_match_spotify` を、同じ曲名が複数あるとき一番新しいリリースに付けるよう変更（`20261211160000_setlist_match_newest_release.sql`） |
-| （未適用） | `setlist_sections` | `setlists.sections` と `setlist_songs.section` の追加、`setlist_publish_pending` の出番（sections）対応、`setlist_replace_songs` / `setlist_revert_edit` の更新、`setlist_replace_sections` と `setlist_add_section` の追加（`20261212160000_setlist_sections.sql`） |
+| 2026-12-13 00:45 | `setlist_sections` | `setlists.sections` と `setlist_songs.section` の追加、`setlist_publish_pending` の出番（sections）対応、`setlist_replace_songs` / `setlist_revert_edit` の更新、`setlist_replace_sections` と `setlist_add_section` の追加（`20261212160000_setlist_sections.sql`） |
 
 最初のファイル（`20261211120000_setlist_mvp.sql`）は、本番では2回に分けて適用した。中身はファイルと同じ（コメントのみ省略）。そのため、Supabase 側の履歴名とリポジトリのファイル名は一致しない。新しい環境に作るときは、ファイル1本を適用すればよい。
 
