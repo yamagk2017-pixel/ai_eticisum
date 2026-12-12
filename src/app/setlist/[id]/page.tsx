@@ -70,6 +70,16 @@ export default async function SetlistDetailPage({ params }: PageProps) {
   const groupHref = group?.slug ? `/setlist/group/${group.slug}` : null;
   const imageUrl = group?.artist_image_url?.trim() || null;
   const dateText = formatEventDate(item.event_date, item.start_time);
+  const performers = [
+    ...(group?.name_ja ? [{ key: "self", name: group.name_ja, href: groupHref }] : []),
+    ...item.costars
+      .filter((c) => !group || c.group_id !== group.id)
+      .map((c) => ({
+        key: `costar-${c.position}`,
+        name: c.name,
+        href: c.group?.slug ? `/setlist/group/${c.group.slug}` : null,
+      })),
+  ];
 
   return (
     <main className="mx-auto w-full max-w-6xl px-6 pb-16 pt-10 sm:px-12">
@@ -130,22 +140,25 @@ export default async function SetlistDetailPage({ params }: PageProps) {
               unoptimized
             />
           ) : null}
-          {dateText || item.venue_name || item.costars.length > 0 ? (
+          {dateText || item.venue_name || performers.length > 0 ? (
             <div className="col-span-2 row-start-2 space-y-1 pt-3 text-sm sm:col-span-1 sm:col-start-1">
               {dateText ? <p>{dateText}</p> : null}
               {item.venue_name ? <p className="break-words">{item.venue_name}</p> : null}
-              {item.costars.length > 0 ? (
-                <p className="flex flex-wrap gap-x-3 gap-y-1">
-                  {item.costars.map((c) =>
-                    c.group?.slug ? (
-                      <Link key={c.position} href={`/setlist/group/${c.group.slug}`} className="text-[var(--ui-link)] hover:underline">
-                        {c.name}
-                      </Link>
-                    ) : (
-                      <span key={c.position}>{c.name}</span>
-                    ),
-                  )}
-                </p>
+              {performers.length > 0 ? (
+                <div className="pt-2">
+                  <p className="text-xs font-semibold text-[var(--ui-text-subtle)]">出演者</p>
+                  <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
+                    {performers.map((p) =>
+                      p.href ? (
+                        <Link key={p.key} href={p.href} className="text-[var(--ui-link)] hover:underline">
+                          {p.name}
+                        </Link>
+                      ) : (
+                        <span key={p.key}>{p.name}</span>
+                      ),
+                    )}
+                  </p>
+                </div>
               ) : null}
             </div>
           ) : null}
