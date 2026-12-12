@@ -1,11 +1,11 @@
 ---
 name: setlist-process
-description: セットリー（/setlist）の「読み取り待ち」の投稿を、画像と本文から読み取ってセトリとして登録・公開する。「セトリ処理して」「セットリーの読み取り待ちを処理して」と頼まれたとき、または定期実行で使う。
+description: セットリー（/setlist）の「読み取り待ち」の投稿を、画像・本文・リンク先の Spotify プレイリストから読み取ってセトリとして登録・公開する。「セトリ処理して」「セットリーの読み取り待ちを処理して」と頼まれたとき、または定期実行で使う。
 ---
 
 # セットリー: 読み取り待ちの投稿を処理する
 
-共有ボタンから届いた X の投稿は、サイトでは保存だけされ（`status = 'queued'`、`extraction` が空）、ここで Claude Code が画像と本文を読んで登録する。OpenAI API は使わない。
+共有ボタンから届いた X の投稿は、サイトでは保存だけされ（`status = 'queued'`、`extraction` が空）、ここで Claude Code が画像と本文（本文のリンク先が Spotify のプレイリストならその曲順も）を読んで登録する。OpenAI API は使わない。
 
 ## 前提
 
@@ -39,6 +39,39 @@ curl -sL -o 1.jpg "<image_urls[0]>?name=large"   # 画像の数だけ
 
 `raw_text`（本文）と全画像を見る。画像も本文も無い投稿は `fetch_failed` で保留にする（手順 6）。
 
+#### Spotify のプレイリストにセトリがある場合
+
+本文や画像に曲目が無く、本文にリンクがあるときは、リンク先を確かめる。X の本文のリンクは `https://t.co/...` に短縮されているので、行き先を調べる（`spotify.link/...` も同じ方法で開ける）:
+
+```bash
+curl -sIL -o /dev/null -w '%{url_effective}\n' "https://t.co/xxxx"
+```
+
+行き先が `https://open.spotify.com/playlist/<playlist id>`（`/intl-ja/playlist/...` なども同じ）なら、埋め込みページから曲順を取り出す（ログインも API キーも要らない）:
+
+```bash
+curl -sL "https://open.spotify.com/embed/playlist/<playlist id>" -o playlist.html
+python3 - <<'PY'
+import json, re
+html = open("playlist.html", encoding="utf-8").read()
+data = json.loads(re.search(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', html, re.S).group(1))
+entity = data["props"]["pageProps"]["state"]["data"]["entity"]
+print("playlist:", entity.get("name") or entity.get("title"))
+for i, t in enumerate(entity["trackList"], 1):
+    print(i, t.get("title"), "/", t.get("subtitle"))
+PY
+```
+
+構造が変わって取り出せないときは、`playlist.html` を `"trackList"` や `"title"` で検索して読む。それでも曲順が取れなければ `fetch_failed` で保留にし、「プレイリストを読めなかった」とひとこと残す。
+
+- プレイリストの並び順をそのまま披露順として `songs` に入れる（`kind: "song"`）。曲名は Spotify の表記のまま写す。
+- `sources.songs = "spotify_playlist"` にする。
+- アンコールの区切り、SE・MC はプレイリストからは分からないので、本文や画像に書かれている場合だけ反映する（書かれていなければ全曲 `is_encore: false`）。
+- プレイリストに複数の出演者の曲が混ざっていて、イベント全体のまとめと分かるときは、そのグループの曲（`subtitle` がグループ名のもの）だけを入れる。
+- 本文や画像にも曲目があるときは、そちらを正とする（プレイリストは曲名の確認に使ってよいが、書き換えない）。食い違いがあれば報告する。
+- イベント名・日付・会場は、本文・画像に書かれていればそれを使う。プレイリスト名に書かれていれば使ってよい（sources は `"text"`）。無ければ手順 5 で補う。
+- 報告では、プレイリストから読んだことを書く。
+
 ### 3. 読み取りのルール
 
 次の形の JSON を作る（`setlist_save_extraction` に渡す）。
@@ -62,7 +95,7 @@ curl -sL -o 1.jpg "<image_urls[0]>?name=large"   # 画像の数だけ
   "sources": {
     "event_name": "text|image|ticketdive|null", "event_date": "text|image|ticketdive|null",
     "start_time": "text|image|null", "venue_name": "text|image|ticketdive|null",
-    "songs": "text|image|null", "costars": "text|image|null"
+    "songs": "text|image|spotify_playlist|null", "costars": "text|image|null"
   }
 }
 ```

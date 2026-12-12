@@ -8,7 +8,7 @@
 
 1. 共有ボタンから `POST /api/setlist/ingest` に URL が届く（合言葉 `SETLIST_INGEST_TOKEN` 必須）。
 2. 投稿の本文と画像を取得する（react-tweet の公開埋め込み用エンドポイント。X API は使わない）。
-3. サイトは受け付けた投稿を「読み取り待ち」（`status = 'queued'`、`extraction` が空）として保存するだけ。運営者の Mac の Claude Code に「セトリ処理して」と頼むと、スキル `.claude/skills/setlist-process/SKILL.md` に沿って本文と画像からセトリ・イベント名・日時・会場・共演者を読み取る。昼の部・夜の部など1投稿に複数公演があれば公演ごとに別のセトリにし、イベント名の後ろに「（昼の部）」のように付ける（`setlists.part_index` で区別）。生誕コラボやソロコーナーなど公演内のステージは、その公演のセトリに含める（他の出演者だけのセトリは載せない）。昼夜公演や特別企画のような変則的な投稿は、AI の読み取りが完全でない前提で、公開後にチャットから直す。読み取った結果は `imd.setlist_save_extraction` で保存・公開する（以下 4〜6 の判定はスキルの手順と関数が行う）。環境変数 `SETLIST_AI_EXTRACTION=openai` を Vercel に設定したときだけ、以前のように OpenAI（`SETLIST_OPENAI_MODEL`、既定 `gpt-5.4-mini`）がその場で読み取る。
+3. サイトは受け付けた投稿を「読み取り待ち」（`status = 'queued'`、`extraction` が空）として保存するだけ。運営者の Mac の Claude Code に「セトリ処理して」と頼むと、スキル `.claude/skills/setlist-process/SKILL.md` に沿って本文と画像からセトリ・イベント名・日時・会場・共演者を読み取る。本文や画像に曲目が無く、本文のリンク先が Spotify のプレイリストなら、その曲順をセトリとして使う（埋め込みページから読むので API キーは不要。アンコールの区切りや SE・MC は本文・画像に書かれている場合だけ反映）。昼の部・夜の部など1投稿に複数公演があれば公演ごとに別のセトリにし、イベント名の後ろに「（昼の部）」のように付ける（`setlists.part_index` で区別）。生誕コラボやソロコーナーなど公演内のステージは、その公演のセトリに含める（他の出演者だけのセトリは載せない）。昼夜公演や特別企画のような変則的な投稿は、AI の読み取りが完全でない前提で、公開後にチャットから直す。読み取った結果は `imd.setlist_save_extraction` で保存・公開する（以下 4〜6 の判定はスキルの手順と関数が行う）。環境変数 `SETLIST_AI_EXTRACTION=openai` を Vercel に設定したときだけ、以前のように OpenAI（`SETLIST_OPENAI_MODEL`、既定 `gpt-5.4-mini`）がその場で読み取る。
 4. グループを次の順で決める。決まれば公開、決まらなければ保留。
    1. チャットで指定したグループ
    2. 投稿者が `imd.external_ids`（service = `x`）に登録された公式アカウント
