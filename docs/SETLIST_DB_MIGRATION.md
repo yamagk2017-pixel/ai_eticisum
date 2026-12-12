@@ -13,6 +13,7 @@
 | 2026-12-11 22:16 | `setlist_performances`（20261211131618） | `setlists.part_index` の追加、`setlist_publish_pending` の複数公演対応、`setlist_reextract_submission` の追加（`20261211140000_setlist_performances.sql`） |
 | 2026-12-11 22:31 | `setlist_claude_reader`（20261211133135） | Claude Code での読み取り用に `setlist_save_extraction` と `setlist_hold_submission` を追加（`20261211150000_setlist_claude_reader.sql`） |
 | 2026-12-11 23:48 | `setlist_match_newest_release` | `setlist_match_spotify` を、同じ曲名が複数あるとき一番新しいリリースに付けるよう変更（`20261211160000_setlist_match_newest_release.sql`） |
+| （未適用） | `setlist_sections` | `setlists.sections` と `setlist_songs.section` の追加、`setlist_publish_pending` の出番（sections）対応、`setlist_replace_songs` / `setlist_revert_edit` の更新、`setlist_replace_sections` と `setlist_add_section` の追加（`20261212160000_setlist_sections.sql`） |
 
 最初のファイル（`20261211120000_setlist_mvp.sql`）は、本番では2回に分けて適用した。中身はファイルと同じ（コメントのみ省略）。そのため、Supabase 側の履歴名とリポジトリのファイル名は一致しない。新しい環境に作るときは、ファイル1本を適用すればよい。
 
@@ -46,11 +47,12 @@
 | `ticketdive_event_url` | TicketDive で補完したときのイベント URL |
 | `is_published` | 公開中か |
 | `field_sources` | 各項目の出どころ（`text` `image` `ticketdive` `manual`） |
-| `locked_fields` | 手で直した項目。自動処理はここにある項目を上書きしない |
+| `sections` | 同じイベントでの複数回の出番の見出し（`[{label, start_time, venue_name}]`）。null なら見出しなしの1つの曲目。`label` が null の出番は「N回目のライブ」と表示する |
+| `locked_fields` | 手で直した項目。自動処理はここにある項目を上書きしない（`songs` は出番の分け方も含む） |
 
 ### `imd.setlist_songs`：曲目
 
-`position`（曲順）、`title`（原文のまま）、`kind`（`song` `se` `mc` `other`）、`is_encore`、`spotify_track_id`、`spotify_locked`（手で付け外ししたリンクは自動照合で変えない）。
+`position`（曲順。出番をまたいで通し番号）、`section`（出番。`setlists.sections` の何番目か、0から）、`title`（原文のまま）、`kind`（`song` `se` `mc` `other`）、`is_encore`、`spotify_track_id`、`spotify_locked`（手で付け外ししたリンクは自動照合で変えない）。
 
 ### `imd.setlist_costars`：共演者
 
@@ -81,6 +83,8 @@
 | `setlist_normalize_title(text)` | 曲名の正規化（NFKC、小文字化、空白と記号の除去。「ー」は残す） |
 | `setlist_match_spotify(setlist_id)` | 正規化後に完全一致した曲にリンクを付ける。同じ曲名が複数のリリース（シングルとアルバムなど）にあるときは、一番新しいリリースの曲にする |
 | `setlist_update_field` / `setlist_replace_songs` / `setlist_set_song_spotify` / `setlist_replace_costars` | チャットからの修正 |
+| `setlist_replace_sections` / `setlist_add_section` | 出番（1回目のライブ・2回目のライブ）の分け直し / 既存のセトリに出番を足す |
+| `setlist_section_meta(jsonb)` | 内部用。出番の見出し項目だけを取り出す |
 | `setlist_publish_pending` | 保留を保存済みの抽出結果からその場で公開（メンバーアカウントも学習） |
 | `setlist_requeue_submission` / `setlist_discard_submission` | 保留の再処理・破棄 |
 | `setlist_reextract_submission` | 保存済みの AI 抽出結果を消して再処理待ちにする |
@@ -96,6 +100,9 @@
 
 ```sql
 drop function if exists
+  imd.setlist_add_section(uuid, jsonb, uuid, jsonb, text),
+  imd.setlist_replace_sections(uuid, jsonb, text),
+  imd.setlist_section_meta(jsonb),
   imd.setlist_hold_submission(uuid, text, text, jsonb, uuid, text),
   imd.setlist_save_extraction(uuid, jsonb, uuid, text),
   imd.setlist_reextract_submission(uuid, uuid, text),

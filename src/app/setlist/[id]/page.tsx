@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { RelatedGroupsSidebar } from "@/components/news/related-groups-sidebar";
 import { getNewsRelatedGroupsInfo } from "@/lib/news/related-groups";
-import { formatEventDate, getSetlist, type SetlistSong } from "@/lib/setlist/queries";
+import { formatEventDate, getSetlist, type SetlistSection, type SetlistSong } from "@/lib/setlist/queries";
 
 export const revalidate = 60;
 
@@ -53,15 +53,45 @@ function SongLine({ song, number }: { song: SetlistSong; number: number | null }
   );
 }
 
+function SongList({ songs }: { songs: SetlistSong[] }) {
+  let count = 0;
+  const numbered = songs.map((song) => ({ song, number: song.kind === "song" ? ++count : null }));
+  const main = numbered.filter((s) => !s.song.is_encore);
+  const encore = numbered.filter((s) => s.song.is_encore);
+  return (
+    <ol className="divide-y divide-[var(--ui-border)]">
+      {main.map(({ song, number }) => (
+        <SongLine key={song.position} song={song} number={number} />
+      ))}
+      {encore.length > 0 ? (
+        <li className="py-2 text-xs font-semibold tracking-widest text-[var(--ui-text-subtle)]">ENCORE</li>
+      ) : null}
+      {encore.map(({ song, number }) => (
+        <SongLine key={song.position} song={song} number={number} />
+      ))}
+    </ol>
+  );
+}
+
+function sectionTitle(section: SetlistSection, index: number) {
+  return section.label?.trim() || `${index + 1}回目のライブ`;
+}
+
 export default async function SetlistDetailPage({ params }: PageProps) {
   const { id } = await params;
   const item = await load(id);
   if (!item) notFound();
 
-  let count = 0;
-  const numbered = item.songs.map((song) => ({ song, number: song.kind === "song" ? ++count : null }));
-  const main = numbered.filter((s) => !s.song.is_encore);
-  const encore = numbered.filter((s) => s.song.is_encore);
+  // Several stages of the group at one event: one list per stage, numbered from 01 each time.
+  const sections = item.sections
+    ? item.sections
+        .map((section, index) => ({ section, index, songs: item.songs.filter((s) => s.section === index) }))
+        .filter((s) => s.songs.length > 0)
+    : null;
+  const sectionVenues = item.sections
+    ? [...new Set(item.sections.map((s) => s.venue_name?.trim()).filter((v): v is string => Boolean(v)))]
+    : [];
+  const venueText = item.venue_name ?? (sectionVenues.length > 0 ? sectionVenues.join(" / ") : null);
 
   const group = item.group;
   const groupPanels = group
@@ -140,10 +170,10 @@ export default async function SetlistDetailPage({ params }: PageProps) {
               unoptimized
             />
           ) : null}
-          {dateText || item.venue_name || performers.length > 0 ? (
+          {dateText || venueText || performers.length > 0 ? (
             <div className="col-span-2 row-start-2 space-y-1 pt-3 text-sm sm:col-span-1 sm:col-start-1">
               {dateText ? <p>{dateText}</p> : null}
-              {item.venue_name ? <p className="break-words">{item.venue_name}</p> : null}
+              {venueText ? <p className="break-words">{venueText}</p> : null}
               {performers.length > 0 ? (
                 <div className="pt-2">
                   <p className="text-xs font-semibold text-[var(--ui-text-subtle)]">出演者</p>
@@ -170,17 +200,26 @@ export default async function SetlistDetailPage({ params }: PageProps) {
         <article className="flex min-w-0 flex-col gap-10">
           <section className="flex flex-col gap-3">
             <h2 className="font-mincho-jp text-xl font-medium leading-tight sm:text-2xl">セットリスト</h2>
-            <ol className="divide-y divide-[var(--ui-border)]">
-              {main.map(({ song, number }) => (
-                <SongLine key={song.position} song={song} number={number} />
-              ))}
-              {encore.length > 0 ? (
-                <li className="py-2 text-xs font-semibold tracking-widest text-[var(--ui-text-subtle)]">ENCORE</li>
-              ) : null}
-              {encore.map(({ song, number }) => (
-                <SongLine key={song.position} song={song} number={number} />
-              ))}
-            </ol>
+            {sections ? (
+              <div className="flex flex-col gap-8">
+                {sections.map(({ section, index, songs }) => {
+                  const meta = [section.start_time ? `${section.start_time}〜` : null, section.venue_name]
+                    .filter(Boolean)
+                    .join("　");
+                  return (
+                    <div key={index} className="flex flex-col gap-1">
+                      <h3 className="border-l-4 border-[var(--ui-link)] pl-3 text-base font-semibold leading-snug sm:text-lg">
+                        {sectionTitle(section, index)}
+                      </h3>
+                      {meta ? <p className="pl-4 text-sm text-[var(--ui-text-muted)]">{meta}</p> : null}
+                      <SongList songs={songs} />
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <SongList songs={item.songs} />
+            )}
             <p className="text-xs text-[var(--ui-text-subtle)]">リンクのある曲はSpotifyで聴けます。</p>
           </section>
 
