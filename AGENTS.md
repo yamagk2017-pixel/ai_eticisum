@@ -18,4 +18,4 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## セットリー（/setlist）
 
-セットリストの確認・修正・保留の処理を頼まれたら、`docs/SETLIST_OPERATIONS.md` の手順に従う。テーブルを直接書き換えず、`imd.setlist_*` の関数だけを使う。「セトリ処理して」と頼まれたら、`.claude/skills/setlist-process/SKILL.md` に従って読み取り待ちの投稿を処理する。
+セットリストの確認・修正・保留の処理を頼まれたら、`docs/SETLIST_OPERATIONS.md` の手順に従う。テーブルを直接書き換えず、`imd.setlist_*` の関数だけを使う。「セトリ処理して」と頼まれたら、`.claude/skills/setlist-process/SKILL.md` に従って読み取り待ちの投稿を処理する。「Grok用の質問を作って」と頼まれたら、`.claude/skills/setlist-grok-prompts/SKILL.md` に従う。
