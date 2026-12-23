@@ -64,11 +64,6 @@ function formatCount(value: number | null): string {
   return new Intl.NumberFormat("ja-JP").format(value);
 }
 
-function extractTweetId(tweetUrl: string): string | null {
-  const match = tweetUrl.match(/status\/(\d+)/);
-  return match?.[1] ?? null;
-}
-
 
 export default function BuzzttaraTweetDetailPage() {
   const params = useParams<{ id: string }>();
@@ -327,7 +322,7 @@ export default function BuzzttaraTweetDetailPage() {
 
   return (
     <div className="min-h-screen bg-[var(--ui-page)] text-[var(--ui-text)]">
-      <main className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-10 pt-8 pb-16 sm:px-12">
+      <main className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-8 pt-8 pb-16 sm:px-12">
         <div className="flex flex-wrap gap-2">
           <Link
             href="/buzzttara"
@@ -388,7 +383,7 @@ export default function BuzzttaraTweetDetailPage() {
 
             <section className="pt-0">
               <div className="mt-1">
-                <SafeTweetEmbed tweetId={extractTweetId(tweet.tweetUrl)} tweetUrl={tweet.tweetUrl} />
+                <SafeTweetEmbed tweetUrl={tweet.tweetUrl} />
               </div>
             </section>
 

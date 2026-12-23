@@ -1,16 +1,15 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import {
   applyThemeMode,
-  getInitialThemeMode,
-  isThemeMode,
   THEME_STORAGE_KEY,
   type ThemeMode,
 } from "@/lib/theme/mode";
+import { useThemeMode } from "@/lib/theme/use-theme-mode";
 
 type NavItem = {
   href: string;
@@ -37,19 +36,6 @@ const navItems: NavItem[] = [
 
 const POST_AUTH_REDIRECT_KEY = "musicite-post-auth-redirect";
 
-function subscribeToTheme(onChange: () => void) {
-  const observer = new MutationObserver(onChange);
-  observer.observe(document.documentElement, {attributes: true, attributeFilter: ["data-theme"]});
-  return () => observer.disconnect();
-}
-
-function getThemeSnapshot(): ThemeMode {
-  const current = document.documentElement.dataset.theme ?? null;
-  return isThemeMode(current) ? current : getInitialThemeMode();
-}
-
-const getServerThemeSnapshot = (): ThemeMode => "pop";
-
 export function GlobalHeader() {
   const pathname = usePathname();
   const currentPathname = pathname ?? "";
@@ -63,7 +49,7 @@ export function GlobalHeader() {
   const [searchText, setSearchText] = useState("");
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [mobileHeaderVisible, setMobileHeaderVisible] = useState(true);
-  const theme = useSyncExternalStore(subscribeToTheme, getThemeSnapshot, getServerThemeSnapshot);
+  const theme = useThemeMode();
   const [previousPathname, setPreviousPathname] = useState(currentPathname);
   const showDevThemeSwitch = process.env.NODE_ENV !== "production";
   const menuRef = useRef<HTMLDivElement | null>(null);
@@ -224,7 +210,7 @@ export function GlobalHeader() {
       }`}
     >
       <div className="mx-auto flex w-full max-w-6xl items-center gap-3 px-4 py-3 sm:gap-4 sm:px-6">
-        <Link href="/" className="shrink-0 text-sm font-semibold tracking-[0.12em]">
+        <Link href="/" className="text-sm font-semibold tracking-[0.12em] max-[375px]:text-xs max-[375px]:tracking-normal min-[375px]:shrink-0">
           IDOL CROSSING
         </Link>
 

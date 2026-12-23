@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { extractTweetId } from "@/lib/buzzttara/tweet-url";
 import { createClient } from "@/lib/supabase/client";
 
 type TagRow = {
@@ -31,8 +32,6 @@ type Status = "idle" | "loading" | "saving" | "error" | "success";
 
 type TweetEmbedApiResponse = {
   data: Record<string, unknown> | null;
-  notFound?: true;
-  tombstone?: true;
   error?: string;
 };
 
@@ -49,15 +48,10 @@ function formatDate(dateText: string | null): string {
   }).format(new Date(timestamp));
 }
 
-function extractTweetId(tweetUrl: string): string | null {
-  const match = tweetUrl.match(/status\/(\d+)/);
-  return match?.[1] ?? null;
-}
-
 async function preflightTweetEmbed(tweetUrl: string): Promise<{ ok: boolean; message?: string }> {
   const tweetId = extractTweetId(tweetUrl.trim());
   if (!tweetId) {
-    return { ok: false, message: "tweet_url から tweet id を抽出できませんでした。" };
+    return { ok: false, message: "Xの投稿URLを入力してください。" };
   }
 
   try {
@@ -65,12 +59,6 @@ async function preflightTweetEmbed(tweetUrl: string): Promise<{ ok: boolean; mes
     const payload = (await res.json()) as TweetEmbedApiResponse;
 
     if (!res.ok || !payload.data) {
-      if (payload.tombstone) {
-        return { ok: false, message: "この投稿は非公開化されているため埋め込めません。" };
-      }
-      if (payload.notFound) {
-        return { ok: false, message: "この投稿は見つからないため埋め込めません。" };
-      }
       return {
         ok: false,
         message: payload.error ?? "埋め込み事前検証に失敗しました。時間を置いて再試行してください。",
@@ -78,11 +66,8 @@ async function preflightTweetEmbed(tweetUrl: string): Promise<{ ok: boolean; mes
     }
 
     return { ok: true };
-  } catch (error) {
-    return {
-      ok: false,
-      message: error instanceof Error ? error.message : "埋め込み事前検証に失敗しました。",
-    };
+  } catch {
+    return { ok: false, message: "埋め込みを確認できませんでした。時間を置いて再試行してください。" };
   }
 }
 

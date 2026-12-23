@@ -72,7 +72,7 @@ PROJECT.md 上の4層モデルの正確な定義は未確認だが、添付指�
 - CMS: Sanity `^5.11.0`、`next-sanity`
 - DB/BaaS: Supabase PostgreSQL、`@supabase/supabase-js`、`@supabase/ssr`
 - 分析: `@vercel/analytics`、`@vercel/speed-insights`
-- 埋め込み: Spotify iframe、Spotify iframe API、`react-tweet`
+- 埋め込み: Spotify iframe、Spotify iframe API、X公式ウィジェット
 
 ### 開発・ビルドコマンド
 
@@ -114,7 +114,7 @@ Vercel 想定の実装がある。
 - YouTube Data API: 関連グループの最新動画表示、IAM収集
 - Spotify API: IAM収集、イマキテ/ゲームでは埋め込みURL表示
 - Spotify iframe / iframe API: ランキング、関連グループ、ゲームBGM
-- X/Twitter: `react-tweet` による投稿埋め込み
+- X/Twitter: 公式ウィジェットによる投稿埋め込み、oEmbedによる登録前の確認
 - TicketDive: イベント取得スクレイピング
 - OpenAI API: IAM の週次補足調査
 
@@ -184,7 +184,7 @@ Next.js App Router のページ、レイアウト、APIルート。
 
 - `src/app/layout.tsx`: 共通メタ、フォント、グローバルヘッダー、フッター、Vercel Analytics/Speed Insights
 - `src/app/page.tsx`: トップページ。ニュース、イマキテ、ナンダッテ、バズッタラ、イベントのサマリーを集約
-- `src/app/globals.css`: テーマCSS変数、Pop/Darkテーマ、記事本文・Tweet埋め込み・ロゴ表示の調整
+- `src/app/globals.css`: テーマCSS変数、Pop/Darkテーマ、記事本文・ロゴ表示の調整
 - `src/app/news/*`: 記事一覧、Sanity記事詳細、WP互換記事詳細
 - `src/app/imakite/*`: イマキテランキングの日次/週次/アーカイブ
 - `src/app/nandatte/*`: ナンダッテ検索、投票、グループ詳細、投票履歴
@@ -1488,9 +1488,8 @@ Studioでは `RelatedGroupObjectInput` が `/api/sanity/imd-groups-search` を�
 
 実装:
 
-- `react-tweet`
-- `src/app/api/tweet/[id]/route.ts`
-- `src/app/buzzttara/safe-tweet-embed.tsx`
+- 公開画面の `src/app/buzzttara/safe-tweet-embed.tsx` は表示領域に近づいた投稿をX公式の `widgets.js` で描画し、サイトのテーマに合わせて再描画する。
+- 管理画面では保存前に `src/app/api/tweet/[id]/route.ts` でX公式oEmbedを確認する。成功時に返すのは投稿IDのみ。
 
 ### TicketDive
 

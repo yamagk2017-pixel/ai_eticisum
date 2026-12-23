@@ -77,11 +77,6 @@ function formatCount(value: number | null): string {
   return new Intl.NumberFormat("ja-JP").format(value);
 }
 
-function extractTweetId(tweetUrl: string): string | null {
-  const match = tweetUrl.match(/status\/(\d+)/);
-  return match?.[1] ?? null;
-}
-
 export function BuzzList() {
   const [tweets, setTweets] = useState<TweetRow[]>([]);
   const [status, setStatus] = useState<Status>("idle");
@@ -162,11 +157,10 @@ export function BuzzList() {
       <div className="columns-1 gap-4 md:columns-2 lg:columns-3">
         {tweets.map((tweet) => {
           const group = tweet.group_id ? groupsMap.get(tweet.group_id) : undefined;
-          const tweetId = extractTweetId(tweet.tweet_url);
           return (
           <article
             key={tweet.id}
-            className="mb-4 break-inside-avoid rounded-2xl border border-[var(--ui-border)] bg-[var(--ui-panel)] p-5 transition hover:border-zinc-400"
+            className="mb-4 break-inside-avoid rounded-2xl border border-[var(--ui-border)] bg-[var(--ui-panel)] p-4 transition hover:border-zinc-400 sm:p-5"
           >
             <div className="flex items-baseline gap-3">
               <div>
@@ -212,7 +206,7 @@ export function BuzzList() {
             </div>
 
             <div className="overflow-hidden">
-              <SafeTweetEmbed tweetId={tweetId} tweetUrl={tweet.tweet_url} compact />
+              <SafeTweetEmbed tweetUrl={tweet.tweet_url} compact />
             </div>
 
           </article>

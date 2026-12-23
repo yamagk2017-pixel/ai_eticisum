@@ -181,11 +181,6 @@ function formatCount(value: number | null) {
   return new Intl.NumberFormat("ja-JP").format(value);
 }
 
-function extractTweetId(tweetUrl: string): string | null {
-  const match = tweetUrl.match(/status\/(\d+)/);
-  return match?.[1] ?? null;
-}
-
 async function getHomeSummaries() {
   const fallback = {
     imakite: {
@@ -707,12 +702,8 @@ export default async function Home() {
                     </span>
                   ))}
               </div>
-              <div className="mt-3 overflow-hidden">
-                <SafeTweetEmbed
-                  tweetId={extractTweetId(item.tweetUrl)}
-                  tweetUrl={item.tweetUrl}
-                  compact
-                />
+              <div className="mt-3 overflow-hidden max-[331px]:-mx-2">
+                <SafeTweetEmbed tweetUrl={item.tweetUrl} compact />
               </div>
             </article>
           ))

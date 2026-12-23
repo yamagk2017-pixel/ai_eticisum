@@ -1,136 +1,137 @@
 "use client";
 
-import {
-  Component,
-  useEffect,
-  useMemo,
-  useState,
-  type ComponentType,
-  type ReactNode,
-} from "react";
+import { useEffect, useRef, useState } from "react";
+import { extractTweetId } from "@/lib/buzzttara/tweet-url";
+import { useThemeMode } from "@/lib/theme/use-theme-mode";
 
-type Mode = "loading" | "ready" | "fallback";
-
-type TweetComponentProps = {
-  id: string;
-  apiUrl?: string;
+type WidgetTheme = "light" | "dark";
+type Widgets = {
+  createTweet(
+    id: string,
+    target: HTMLElement,
+    options: { theme: WidgetTheme; lang: "ja"; dnt: true; align: "center" }
+  ): Promise<HTMLElement | undefined>;
 };
 
-type SafeTweetEmbedProps = {
-  tweetId: string | null;
-  tweetUrl: string;
-  compact?: boolean;
-  className?: string;
-};
-
-type TweetBoundaryProps = {
-  children: ReactNode;
-  fallback: ReactNode;
-  onError: () => void;
-};
-
-type TweetBoundaryState = {
-  hasError: boolean;
-};
-
-class TweetRenderBoundary extends Component<TweetBoundaryProps, TweetBoundaryState> {
-  constructor(props: TweetBoundaryProps) {
-    super(props);
-    this.state = { hasError: false };
-  }
-
-  static getDerivedStateFromError(): TweetBoundaryState {
-    return { hasError: true };
-  }
-
-  componentDidCatch(): void {
-    this.props.onError();
-  }
-
-  render() {
-    if (this.state.hasError) {
-      return this.props.fallback;
-    }
-
-    return this.props.children;
-  }
+function getWidgets() {
+  return (window as Window & { twttr?: { widgets?: Widgets } }).twttr?.widgets;
 }
 
-export function SafeTweetEmbed({ tweetId, tweetUrl, compact = false, className = "" }: SafeTweetEmbedProps) {
-  const [mode, setMode] = useState<Mode>("loading");
-  const [TweetComponent, setTweetComponent] = useState<ComponentType<TweetComponentProps> | null>(null);
+let widgetsPromise: Promise<Widgets> | undefined;
 
-  const fallbackNode = useMemo(
-    () => (
-      <div
-        className={`${className} rounded-xl border border-[var(--ui-border)] bg-[var(--ui-panel)] p-4 text-center`.trim()}
-      >
-        <p className={`text-[var(--ui-text-muted)] ${compact ? "text-xs" : "text-sm"}`}>
-          {mode === "loading" ? "ツイートを読み込み中..." : "埋め込みを表示できないため、Xでご確認ください。"}
-        </p>
-        <a
-          href={tweetUrl}
-          target="_blank"
-          rel="noreferrer"
-          className={`mt-3 inline-flex rounded-full border border-zinc-400 px-3 py-1 text-[var(--ui-link)] hover:text-[var(--ui-link-hover)] ${
-            compact ? "text-xs" : "text-sm"
-          }`}
-        >
-          Xで開く →
-        </a>
-      </div>
-    ),
-    [className, compact, mode, tweetUrl]
-  );
+function loadWidgets(): Promise<Widgets> {
+  const widgets = getWidgets();
+  if (widgets?.createTweet) return Promise.resolve(widgets);
+  if (widgetsPromise) return widgetsPromise;
+
+  widgetsPromise = new Promise<Widgets>((resolve, reject) => {
+    const script = document.createElement("script");
+    const fail = () => {
+      clearTimeout(timer);
+      script.remove();
+      reject(new Error("X widgets unavailable"));
+    };
+    const timer = window.setTimeout(fail, 12000);
+    script.src = "https://platform.twitter.com/widgets.js";
+    script.async = true;
+    script.onerror = fail;
+    script.onload = () => {
+      clearTimeout(timer);
+      const loaded = getWidgets();
+      if (loaded?.createTweet) resolve(loaded);
+      else fail();
+    };
+    document.head.appendChild(script);
+  }).catch((error) => {
+    widgetsPromise = undefined;
+    throw error;
+  });
+  return widgetsPromise;
+}
+
+type SafeTweetEmbedProps = {
+  tweetUrl: string;
+  compact?: boolean;
+};
+
+export function SafeTweetEmbed({ tweetUrl, compact }: SafeTweetEmbedProps) {
+  const theme = useThemeMode() === "dark" ? "dark" : "light";
+  const id = extractTweetId(tweetUrl);
+  return <TweetCard key={`${id}-${theme}`} id={id} theme={theme} tweetUrl={tweetUrl} compact={compact} />;
+}
+
+function TweetCard({ id, theme, tweetUrl, compact }: SafeTweetEmbedProps & {
+  id: string | null;
+  theme: WidgetTheme;
+}) {
+  const host = useRef<HTMLDivElement>(null);
+  const [mode, setMode] = useState<"loading" | "ready" | "fallback">(id ? "loading" : "fallback");
 
   useEffect(() => {
-    let cancelled = false;
+    const container = host.current;
+    if (!container || !id) return;
 
-    const run = async () => {
-      if (!tweetId) {
-        if (!cancelled) setMode("fallback");
-        return;
-      }
-
-      const hostname = window.location.hostname;
-      const isV0Preview = hostname.includes("preview-") || hostname.includes("vusercontent.net");
-      if (isV0Preview) {
-        if (!cancelled) setMode("fallback");
-        return;
-      }
-
+    // Isolate late widget callbacks from a new render after a theme or route change.
+    const target = document.createElement("div");
+    container.appendChild(target);
+    let timer: number | undefined;
+    const fail = () => {
+      if (!target.parentNode) return;
+      target.remove();
+      setMode("fallback");
+    };
+    const render = async () => {
       try {
-        const tweetModule = await import("react-tweet");
-        if (!cancelled) {
-          const Tweet = tweetModule.Tweet as ComponentType<TweetComponentProps>;
-          setTweetComponent(() => Tweet);
-          setMode("ready");
-        }
+        const widgets = await loadWidgets();
+        if (!target.parentNode) return;
+        timer = window.setTimeout(fail, 15000);
+        const widget = await widgets.createTweet(id, target, { theme, lang: "ja", dnt: true, align: "center" });
+        if (!target.parentNode) return;
+        if (widget) setMode("ready");
+        else fail();
       } catch {
-        if (!cancelled) {
-          setMode("fallback");
-        }
+        fail();
+      } finally {
+        clearTimeout(timer);
       }
     };
 
-    run().catch(() => {
-      if (!cancelled) setMode("fallback");
-    });
-
+    let observer: IntersectionObserver | undefined;
+    if ("IntersectionObserver" in window) {
+      observer = new IntersectionObserver(([entry]) => {
+        if (!entry.isIntersecting) return;
+        observer?.disconnect();
+        void render();
+      }, { rootMargin: "400px 0px" });
+      observer.observe(container);
+    } else {
+      void render();
+    }
     return () => {
-      cancelled = true;
+      observer?.disconnect();
+      clearTimeout(timer);
+      target.remove();
     };
-  }, [tweetId]);
+  }, [id, theme]);
 
-  if (mode === "ready" && TweetComponent && tweetId) {
-    return (
-      <TweetRenderBoundary fallback={fallbackNode} onError={() => setMode("fallback")}>
-        <div className={`buzzttara-tweet-theme ${className}`.trim()}>
-          <TweetComponent id={tweetId} apiUrl={`/api/tweet/${tweetId}`} />
+  return (
+    <div className="relative my-3 [&_.twitter-tweet]:min-w-0! [&_iframe]:max-w-full!">
+      <div ref={host} className={mode === "loading" ? "invisible min-h-[420px]" : ""} />
+      {mode !== "ready" && (
+        <div className={`rounded-xl border border-[var(--ui-border)] bg-[var(--ui-panel)] p-4 text-center text-[var(--ui-text-muted)] ${
+          compact ? "text-xs" : "text-sm"
+        } ${mode === "loading" ? "absolute inset-0 flex flex-col items-center justify-center" : ""}`}>
+          <p>{mode === "loading" ? "投稿を読み込み中…" : "埋め込みを表示できないため、Xでご確認ください。"}</p>
+          <a
+            href={id ? tweetUrl : "https://x.com/"}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-3 inline-flex rounded-full border border-zinc-400 px-3 py-1 text-[var(--ui-link)] hover:text-[var(--ui-link-hover)]"
+          >
+            Xで開く →
+          </a>
         </div>
-      </TweetRenderBoundary>
-    );
-  }
-
-  return fallbackNode;
+      )}
+    </div>
+  );
 }

@@ -1,96 +1,40 @@
 import { NextResponse } from "next/server";
-import { fetchTweet } from "react-tweet/api";
+import { extractTweetId } from "@/lib/buzzttara/tweet-url";
 
-const TWEET_ID = /^[0-9]+$/;
-
-type TweetApiResponse = {
-  data: Record<string, unknown> | null;
-  notFound?: true;
-  tombstone?: true;
-  error?: string;
-};
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === "object";
-}
-
-function toArray(value: unknown): unknown[] {
-  return Array.isArray(value) ? value : [];
-}
-
-function normalizeEntities(value: unknown): Record<string, unknown> {
-  const source = isRecord(value) ? value : {};
-  const media = toArray(source.media);
-
-  return {
-    ...source,
-    hashtags: toArray(source.hashtags),
-    urls: toArray(source.urls),
-    user_mentions: toArray(source.user_mentions),
-    symbols: toArray(source.symbols),
-    ...(media.length > 0 ? { media } : {}),
-  };
-}
-
-function normalizeTweet(value: unknown): Record<string, unknown> | null {
-  if (!isRecord(value)) return null;
-
-  const normalized: Record<string, unknown> = {
-    ...value,
-    entities: normalizeEntities(value.entities),
-  };
-
-  if (value.quoted_tweet) {
-    normalized.quoted_tweet = normalizeTweet(value.quoted_tweet);
-  }
-  if (value.parent) {
-    normalized.parent = normalizeTweet(value.parent);
-  }
-
-  return normalized;
-}
-
+// Admin preflight only. Public cards use X's widget and never render oEmbed HTML.
 export async function GET(_: Request, { params }: { params: Promise<{ id: string }> }) {
-  const { id: rawId } = await params;
-  const id = rawId?.trim();
-
-  if (!id || id.length > 40 || !TWEET_ID.test(id)) {
-    return NextResponse.json<TweetApiResponse>(
-      { data: null, error: "Invalid tweet id" },
-      { status: 400 }
-    );
+  const { id } = await params;
+  if (!/^\d{1,20}$/.test(id)) {
+    return NextResponse.json({ data: null, error: "投稿IDが無効です。" }, { status: 400 });
   }
+
+  const url = new URL("https://publish.twitter.com/oembed");
+  url.searchParams.set("url", `https://twitter.com/i/status/${id}`);
+  url.searchParams.set("omit_script", "true");
 
   try {
-    const { data, notFound, tombstone } = await fetchTweet(id);
-
-    if (notFound) {
-      return NextResponse.json<TweetApiResponse>(
-        { data: null, notFound: true },
+    const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(8000) });
+    if (response.status === 404) {
+      return NextResponse.json(
+        { data: null, notFound: true, error: "投稿が見つからないか、非公開のため埋め込めません。" },
         { status: 404 }
       );
     }
-    if (tombstone) {
-      return NextResponse.json<TweetApiResponse>(
-        { data: null, tombstone: true },
-        { status: 404 }
-      );
+    if (response.ok) {
+      const post = await response.json();
+      if (
+        typeof post?.url === "string" && extractTweetId(post.url) === id &&
+        typeof post.html === "string" && post.html.trim()
+      ) {
+        return NextResponse.json({ data: { id } });
+      }
     }
-
-    const normalized = normalizeTweet(data);
-    if (!normalized) {
-      return NextResponse.json<TweetApiResponse>(
-        { data: null, error: "Tweet payload is empty" },
-        { status: 404 }
-      );
-    }
-
-    return NextResponse.json<TweetApiResponse>({ data: normalized });
-  } catch (error) {
-    console.error("[api/tweet/[id]]", { id, error });
-    return NextResponse.json<TweetApiResponse>(
-      { data: null, error: error instanceof Error ? error.message : "Unknown error" },
-      { status: 500 }
-    );
+  } catch {
+    // Treat invalid responses and timeouts as temporary failures, not missing posts.
   }
+
+  return NextResponse.json(
+    { data: null, error: "Xの埋め込みを確認できませんでした。時間を置いて再試行してください。" },
+    { status: 502 }
+  );
 }
